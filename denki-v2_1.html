@@ -17,7 +17,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07060d">
-<title>DENKI v2.0</title>
+<title>DENKI v2.1</title>
 <style>
 :root{
   --night:#07060d; --deep:#0e0b1a; --glass:rgba(20,16,38,.72); --grid:rgba(120,90,255,.07);
@@ -350,7 +350,14 @@ const FAM=[[0,6,'琴','STRINGS · PLUCKED','var(--pink)'],[6,10,'鐘','BELLS','v
 const STORE='mmm.denki.state.v1';
 const S={voice:0, oct:3, vol:70, yoin:80, level:80, vib:0, vibrate:45, vibdepth:80, trill:0, trillrate:85, mono:0, slide:0, slidetime:80,
   lowcut:10, highcut:100, character:0, reverb:55, revsize:50, vauto:1, atthr:85, at2:'oshide', atcurve:50, bendrange:2, auto:1, attime:900, layout:'wa', hon:4, scale:0, tuning:1, waoct:0, vset:0};
-try{ Object.assign(S, JSON.parse(localStorage.getItem(STORE)||'{}')); }catch(e){}
+/* stored state: take a value only if it is a whole number inside the range of its control (or one of the fixed words) */
+const S_RANGE={voice:[0,VOICES.length-1], oct:[0,7], vol:[0,100], yoin:[0,100], level:[0,100], vib:[0,1], vibrate:[0,100], vibdepth:[0,100], trill:[0,1], trillrate:[0,100], mono:[0,1], slide:[0,1], slidetime:[10,500],
+  lowcut:[0,100], highcut:[0,100], character:[0,100], reverb:[0,100], revsize:[0,100], vauto:[0,1], atthr:[30,100], atcurve:[0,100], bendrange:[0,12], auto:[0,1], attime:[200,3000], hon:[0,15], scale:[0,2], tuning:[0,3], waoct:[-2,2], vset:[0,4]};
+const S_WORD={at2:['oshide','trill','off'], layout:['wa','chroma']};
+try{ const o=JSON.parse(localStorage.getItem(STORE)||'{}')||{};
+  for(const k in S_RANGE){ const v=o[k]; if(Number.isInteger(v)&&v>=S_RANGE[k][0]&&v<=S_RANGE[k][1]) S[k]=v; }
+  for(const k in S_WORD){ if(S_WORD[k].includes(o[k])) S[k]=o[k]; }
+}catch(e){}
 let saveT=0; function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem(STORE,JSON.stringify(S)); }catch(e){} },300); }
 let node=null, ac=null, analyser=null;
 function send(m){ if(node) node.port.postMessage(m); }

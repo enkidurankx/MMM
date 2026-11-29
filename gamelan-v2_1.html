@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="gmln.4">
-<title>gmln.4 v2.0</title>
+<title>gmln.4 v2.1</title>
 <style>
 :root{
   --bg:#0a0a0a; --panel:#131313; --panel-2:#1a1a1a; --sunk:#0c0c0c;
@@ -119,7 +119,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:24px;touch-action
 <body>
 <div class="apphead">
   <button class="btn" id="midiBtn" title="Send the instruments live to a MIDI device">MIDI out</button>
-  <h1>gmln.4 <span class="ver">v2.0</span><span class="by">Gamelan MIDI generator</span></h1>
+  <h1>gmln.4 <span class="ver">v2.1</span><span class="by">Gamelan MIDI generator</span></h1>
 </div>
 
 <div id="bar">
@@ -265,7 +265,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:24px;touch-action
 <script>
 (function(){
 'use strict';
-const VER = 'v2.0';
+const VER = 'v2.1';
 const KEY = 'mmm.gamelan.v2';
 const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const U = 4;                                   // 16ths per balungan beat
@@ -853,32 +853,34 @@ function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ S, P })); } catch (e) {} }, 250);
 }
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);   // only real entries, never 'constructor' and the like
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!raw || !raw.S) return false;
     const s = raw.S, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-    if (FORMS[s.form]) S.form = s.form;
-    if (LARAS[s.laras]) S.laras = s.laras;
-    if (PATHET[S.laras][s.pathet]) S.pathet = s.pathet;
-    if (IRAMA[s.irama]) S.irama = s.irama;
+    if (own(FORMS, s.form)) S.form = s.form;
+    if (own(LARAS, s.laras)) S.laras = s.laras;
+    if (own(PATHET[S.laras], s.pathet)) S.pathet = s.pathet;
+    if (own(IRAMA, s.irama)) S.irama = s.irama;
     if ([1, 2, 4].includes(s.R)) S.R = s.R;
     if (s.bpm >= 40 && s.bpm <= 200) S.bpm = s.bpm | 0;
     if (s.root >= 48 && s.root <= 72) S.root = s.root | 0;
     if (s.tune === 'laras' || s.tune === 'tet') S.tune = s.tune;
     if (s.density >= 0 && s.density <= 100) S.density = s.density | 0;
-    if (CSETS[s.cset]) S.cset = s.cset;
+    if (own(CSETS, s.cset)) S.cset = s.cset;
     if (Array.isArray(s.bal)) S.bal = s.bal.filter(k => has(IX, k) && INSTR[IX[k]].lane === 1);
-    if (s.kinst === 'off' || KOT_INST[s.kinst]) S.kinst = s.kinst;
-    if (KSTYLES[s.kstyle]) S.kstyle = s.kstyle;
+    if (s.kinst === 'off' || own(KOT_INST, s.kinst)) S.kinst = s.kinst;
+    if (own(KSTYLES, s.kstyle)) S.kstyle = s.kstyle;
     if (Array.isArray(s.elab)) S.elab = s.elab.filter(k => ['BNB', 'BNP', 'GAM'].includes(k));
     if (s.bstyle === 'pipilan' || s.bstyle === 'imbal') S.bstyle = s.bstyle;
-    if (s.kend === 'off' || KEND[s.kend]) S.kend = s.kend;
+    if (s.kend === 'off' || own(KEND, s.kend)) S.kend = s.kend;
     S.cng = !!s.cng;
     if (s.mel === 'none' || s.mel === 'suling' || s.mel === 'rebab') S.mel = s.mel;
     if (typeof s.name === 'string') S.name = s.name.slice(0, 40);
     if (Array.isArray(s.oct) && s.oct.length === INSTR.length && s.oct.every(v => Number.isInteger(v) && v >= -2 && v <= 2)) S.oct = s.oct.slice();
-    ['vol', 'mute', 'solo'].forEach(k => { if (Array.isArray(s[k]) && s[k].length === NL) S[k] = s[k].slice(); });
+    if (Array.isArray(s.vol) && s.vol.length === NL && s.vol.every(v => typeof v === 'number' && v >= 0 && v <= 100)) S.vol = s.vol.slice();
+    ['mute', 'solo'].forEach(k => { if (Array.isArray(s[k]) && s[k].length === NL) S[k] = s[k].map(v => !!v); });
     const p = raw.P, N = p && p.N;
     const ok = p && N === parseForm(FORMS[S.form]).N && ['walk', 'balU', 'kotU', 'kotTpl', 'kotCon', 'gamCon'].every(k => Array.isArray(p[k]) && p[k].length === N) &&
       Array.isArray(p.drumU) && Array.isArray(p.melU) && p.walk.every(v => Number.isInteger(v) && v >= 0 && v <= L() + 2);
