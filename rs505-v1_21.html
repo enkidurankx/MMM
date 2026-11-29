@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>RS-505 v1.20</title>
+<title>RS-505 v1.21</title>
 <style>
 :root{
   --alu1:#c9cdd2; --alu2:#a7adb4; --alu-dark:#7d848c;
@@ -922,7 +922,7 @@ function loadIRFile(file){
   r.onload=()=>{
     const decode=ac.decodeAudioData(r.result.slice(0));
     const ok=(buf)=>{ customIR=normalizeIRUnity(buf); S.reverb.type="custom"; const sel=document.getElementById('rtype'); if(sel) sel.value="custom";
-      if(reverbConv) reverbConv.buffer=customIR; setStatus("Convolution IR loaded: <b>"+file.name+"</b> — reverb set to Custom."); };
+      if(reverbConv) reverbConv.buffer=customIR; setStatus("Convolution IR loaded: <b>"+esc(file.name)+"</b> — reverb set to Custom."); };
     const fail=()=>setStatus("Couldn't decode that impulse response. Try a .wav file.");
     if(decode && decode.then) decode.then(ok).catch(fail); else ac.decodeAudioData(r.result.slice(0), ok, fail);
   };
@@ -1470,7 +1470,7 @@ function enableMIDI(explicit){
     midiAccess=acc; midiOn=true; wireMidiInputs();
     acc.onstatechange=()=>wireMidiInputs();
     const d=midiDevices();
-    setStatus(d.length? ("MIDI connected: <b>"+d.join(", ")+"</b> — play your keyboard.") : "MIDI enabled — connect a keyboard and it'll appear automatically.");
+    setStatus(d.length? ("MIDI connected: <b>"+esc(d.join(", "))+"</b> — play your keyboard.") : "MIDI enabled — connect a keyboard and it'll appear automatically.");
   }).catch(()=>{ if(explicit) setStatus("MIDI permission was blocked. Allow MIDI access in the browser and press Enable MIDI again."); });
 }
 function flashMidi(){ const b=document.getElementById('midiBtn'); if(!b) return; b.classList.add('act'); clearTimeout(b._t); b._t=setTimeout(()=>b.classList.remove('act'),90); }
@@ -1511,7 +1511,8 @@ function drawScope(){
 
 // ---------- Start / power ----------
 const status=document.getElementById('status');
-function setStatus(t){ status.innerHTML=t; }
+function setStatus(t){ status.innerHTML=t; }   // fixed texts only; anything from outside goes through esc()
+function esc(t){ return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function ensureStarted(){
   if(started) return;
   if(!ac) buildEngine();
@@ -1727,9 +1728,9 @@ presetSel.addEventListener('change',()=>{
   const v=presetSel.value||"";
   const name=v.slice(2);
   if(v.startsWith("U:")){
-    if(userPatches[name]){ loadPatchObj(userPatches[name]); if(nameInput) nameInput.value=name; setStatus("Patch recalled: <b>"+name+"</b>"); }
+    if(userPatches[name]){ loadPatchObj(userPatches[name]); if(nameInput) nameInput.value=name; setStatus("Patch recalled: <b>"+esc(name)+"</b>"); }
   } else if(v.startsWith("F:")){
-    if(PRESETS[name]){ loadPatchObj(PRESETS[name]); if(nameInput) nameInput.value=""; setStatus("Factory preset: <b>"+name+"</b>"); }
+    if(PRESETS[name]){ loadPatchObj(PRESETS[name]); if(nameInput) nameInput.value=""; setStatus("Factory preset: <b>"+esc(name)+"</b>"); }
   }
   updateMemButtons();
 });
@@ -1739,9 +1740,21 @@ function currentPatch(name){
   const nm = name || ((presetSel.value||"").slice(2)) || "Patch";
   return { version:"1.2", name:nm, author:"", tags:[], sections:JSON.parse(JSON.stringify(S)) };
 }
+/* take from a patch only what the synth knows: same key, same kind of value (number, on/off, word).
+   Unknown keys, wrong kinds and keys like __proto__ are left out. */
+function mergeKnown(a,b){
+  if(!b||typeof b!=='object'||Array.isArray(b)) return;
+  for(const k of Object.keys(a)){
+    if(!Object.prototype.hasOwnProperty.call(b,k)) continue;
+    const cur=a[k], v=b[k];
+    if(cur&&typeof cur==='object'){ mergeKnown(cur,v); }
+    else if(typeof v===typeof cur && (typeof v!=='number'||isFinite(v))) a[k]=v;
+  }
+}
 function loadPatchObj(obj){
-  const src = obj.sections? obj.sections : obj;
-  deepMerge(S, JSON.parse(JSON.stringify(src)));
+  if(!obj||typeof obj!=='object') throw new Error('no patch');
+  const src = (obj.sections&&typeof obj.sections==='object')? obj.sections : obj;
+  mergeKnown(S, src);
   pushAll();
 }
 function pushAll(){
@@ -1780,7 +1793,7 @@ document.getElementById('savePatch').addEventListener('click',()=>{
   userPatches[name]=currentPatch(name);
   if(saveStore(userPatches)){
     refreshPresetList("U:"+name);
-    setStatus("Saved to memory: <b>"+name+"</b> — recall it any time from the Patch list.");
+    setStatus("Saved to memory: <b>"+esc(name)+"</b> — recall it any time from the Patch list.");
   } else {
     setStatus("Couldn't save — browser storage is unavailable (private mode?). Use <b>Export</b> instead.");
   }
@@ -1792,7 +1805,7 @@ document.getElementById('delPatch').addEventListener('click',()=>{
   if(!confirm('Delete the saved patch "'+name+'"?')) return;
   delete userPatches[name]; saveStore(userPatches);
   refreshPresetList("F:Init");
-  setStatus("Deleted: <b>"+name+"</b>");
+  setStatus("Deleted: <b>"+esc(name)+"</b>");
 });
 // Export / Import as .json files (for sharing or backup)
 document.getElementById('exportPatch').addEventListener('click',()=>{
@@ -1806,7 +1819,7 @@ document.getElementById('fileIn').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f) return;
   const r=new FileReader(); r.onload=()=>{ try{ const o=JSON.parse(r.result); loadPatchObj(o);
       if(nameInput) nameInput.value=(o.name||f.name.replace(/\.json$/i,'')).slice(0,28);
-      setStatus("Imported: <b>"+f.name+"</b> — press <b>Save</b> to keep it in memory."); }
+      setStatus("Imported: <b>"+esc(f.name)+"</b> — press <b>Save</b> to keep it in memory."); }
     catch(err){ setStatus("Could not read that patch file."); } };
   r.readAsText(f);
 });
