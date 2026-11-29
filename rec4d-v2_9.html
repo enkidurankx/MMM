@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>rec.4D v2.8</title>
+<title>rec.4D v2.9</title>
 <style>
 :root{
   --body:#3a3c3b; --body2:#232525;
@@ -478,7 +478,7 @@ dialog .row{margin-top:12px;}
   <div class="brandrow">
     <div class="brand">rec.<b>4D</b></div>
     <div class="brandmeta">
-      <div class="brand-sub">4 tracks + drums · 6 min tape · v2.8</div>
+      <div class="brand-sub">4 tracks + drums · 6 min tape · v2.9</div>
       <div class="brand-by">by enkidu rankX</div>
     </div>
   </div>
@@ -1841,6 +1841,29 @@ async function resampleInt16(i16, fromSR, toSR){
 async function loadProject(file){
   return loadProjectBuffer(await file.arrayBuffer());
 }
+/* Look at a project's header before anything is changed: every value the loader uses must be of the right kind,
+   and the file must really hold the audio it announces. A bad file is refused whole instead of being half applied. */
+function checkProjectHead(head, audioBytes){
+  const num=v=>typeof v==="number"&&isFinite(v), opt=v=>v===undefined||v===null||num(v);
+  const cnt=v=>Number.isInteger(v)&&v>=0, bad=()=>{ throw new Error("not a valid rec.4D project"); };
+  if(!head||typeof head!=="object") bad();
+  if(!num(head.sr)||head.sr<8000||head.sr>384000||!num(head.bpm)||head.bpm<=0||!num(head.sat)||!opt(head.vsSt)) bad();
+  if(!head.punch||!num(head.punch.in)||!num(head.punch.out)) bad();
+  if(!head.fxBus||typeof head.fxBus!=="object") bad();
+  for(const k of BUS_KINDS){ const fb=head.fxBus[k]; if(fb===undefined||fb===null) continue;
+    if(typeof fb!=="object"||Array.isArray(fb)) bad();
+    for(const kk of Object.keys(fb)){ const v=fb[kk]; if(!(num(v)||typeof v==="boolean"||typeof v==="string")) bad(); } }
+  if(!Array.isArray(head.tracks)||head.tracks.length<4) bad();
+  let samples=0;
+  for(let i=0;i<4;i++){ const th=head.tracks[i];
+    if(!th||!num(th.vol)||!num(th.pan)||!num(th.send)||!opt(th.send2)||!opt(th.speed)||(num(th.speed)&&th.speed<=0)||!cnt(th.len)) bad();
+    samples+=th.len*tracks[i].ch; }
+  const dh=head.drums;
+  if(!dh||typeof dh!=="object"||!num(dh.vol)) bad();
+  if(dh.loop){ if(!(dh.loop.ch===1||dh.loop.ch===2)||!cnt(dh.loop.len)||!num(dh.loop.sr)||dh.loop.sr<8000||dh.loop.sr>384000) bad();
+    samples+=dh.loop.len*dh.loop.ch; }
+  if(samples*2>audioBytes) throw new Error("the project file is cut off");
+}
 async function loadProjectBuffer(ab){
   await boot(); if(ctx.state==="suspended") await ctx.resume();
   stopTransport();
@@ -1848,7 +1871,9 @@ async function loadProjectBuffer(ab){
     const dv=new DataView(ab);
     if(dv.getUint8(0)!==0x50||dv.getUint8(1)!==0x34) throw new Error("not a rec.4D project");
     const hlen=dv.getUint32(4,true);
+    if(hlen>ab.byteLength-8) throw new Error("not a valid rec.4D project");
     const head=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,8,hlen)));
+    checkProjectHead(head, ab.byteLength-8-hlen);
     let off=8+hlen;
     const readSeg=(len)=>{ const a=new Int16Array(ab.slice(off,off+len*2)); off+=len*2; return a; };
     for(let i=0;i<4;i++){
