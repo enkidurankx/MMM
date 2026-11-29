@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="rb.88">
-<title>rb.88 v4.31</title>
+<title>rb.88 v4.32</title>
 <style>
 /* ===== DESIGN TOKENS ===== */
 :root{
@@ -907,7 +907,7 @@ try{ if(localStorage.getItem('rhythmBuilder.theme.v1')==='dark') document.body.c
     <button class="btn sm active" id="uiCom" type="button" title="com: full app" aria-label="com">&#9638;</button>
   </div>
   <button class="btn sm" id="themeBtn" title="Switch between night and day" aria-label="Switch between night and day">☀</button>
-  <h1>rb.88 <span class="ver">v4.31</span><span class="by">by Enkidu rankX</span></h1>
+  <h1>rb.88 <span class="ver">v4.32</span><span class="by">by Enkidu rankX</span></h1>
 </div>
 
 <!-- PATTERNS: LOAD + BLEND (collapsible — starts collapsed on small screens) -->
@@ -4029,9 +4029,12 @@ function midiSyncUI(){
 function midiPopulate(){
   var sel=document.getElementById('midiDevSel'); if(!sel||!midiAccess) return;
   var cur=midiOut?midiOut.id:(sel.value||'');
-  var html='<option value="">No device</option>';
-  midiAccess.outputs.forEach(function(o){ html+='<option value="'+o.id+'"'+(o.id===cur?' selected':'')+'>'+o.name+'</option>'; });
-  sel.innerHTML=html;
+  // device names and ids come from outside: set them as text, never as HTML
+  sel.textContent='';
+  var none=document.createElement('option'); none.value=''; none.textContent='No device'; sel.appendChild(none);
+  midiAccess.outputs.forEach(function(o){
+    var op=document.createElement('option'); op.value=o.id; op.textContent=o.name; if(o.id===cur) op.selected=true; sel.appendChild(op);
+  });
   midiOut=cur?(midiAccess.outputs.get(cur)||null):null;
   if(cur && !midiOut){ midiNotesOn=false; midiClockOn=false; midiHint('Device disconnected.'); }
   midiSyncUI();
@@ -4199,7 +4202,7 @@ function padc(x,n){ x=String(x); while(x.length<n) x+=' '; return x; }
 function exportInfo(kind,barsCount){
   var d=new Date(), act=activeSteps().length, sn=soloN();
   var L=[];
-  L.push('rb.88 v4.31 - export info');
+  L.push('rb.88 v4.32 - export info');
   L.push((kind==='wav'?'WAV stems + stereo master':kind==='mix'?'Stereo mixdown (FX + pan printed)':'MIDI file')+' - "'+patternName+'"');
   L.push('Exported '+d.toISOString().slice(0,16).replace('T',' ')+' UTC');
   L.push('');
