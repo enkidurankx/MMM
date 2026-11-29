@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>knot v0.6</title>
+<title>knot v0.7</title>
 <style>
   :root{ --h:100; --t1:100; --t2:130; --t3:75; --t4:160; --t5:60; --t6:195; }
   #ring{height:auto;aspect-ratio:640/440;max-width:640px;margin:4px auto 0}
@@ -947,6 +947,8 @@ const FB = (function () {
   for (const k in STEPPED) st.params[k] = STEPPED[k].def;
   try { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s) { Object.assign(st.params, s.params || {}); for (const k of ['master', 'preset', 'folds']) if (k in s) st[k] = s[k]; } } catch (e) {}
   for (const k in P) { const v = +st.params[k]; st.params[k] = isFinite(v) ? Math.min(P[k].max, Math.max(P[k].min, v)) : P[k].def; }
+  if (!st.folds || typeof st.folds !== 'object' || Array.isArray(st.folds)) st.folds = {};   // a broken saved state: start with the default folds
+  else st.folds = Object.fromEntries(Object.entries(st.folds).filter(([k]) => /^[\w-]+$/.test(k)).map(([k, v]) => [k, v === true]));
   const save = () => { try { localStorage.setItem(LS, JSON.stringify({ params: st.params, master: st.master, preset: st.preset, folds: st.folds })); } catch (e) {} };
 
   // ---- audio graph state ----
