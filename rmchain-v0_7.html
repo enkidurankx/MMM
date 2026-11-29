@@ -11,7 +11,7 @@
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>rm.chain v0.6</title>
+<title>rm.chain v0.7</title>
 <style>
   :root{ --h:8; --t1:35; --t2:8; --t3:95; --t4:345; --t5:190; --t6:205; }
   #spec{height:clamp(84px,12vh,120px)}
@@ -934,6 +934,23 @@ const FB = (function () {
   const stageDef = () => ({ on: 1, det: 0, tone: 20000, lr: 0.02, la: 0, dly: 0, fb: 0 });
   const stagesN = (k, o) => Array.from({ length: k }, () => Object.assign(stageDef(), o || {}));
   const isPlain = s => Math.abs(s.det) < 1 && s.tone >= 19990 && s.la < 0.005 && s.dly < 0.5;
+  /* Saved states and own racks come from the browser's storage. Every value is brought into the range of its control;
+     what is not a number there (or not one of the steps of a switch) falls back to the default, unknown entries are dropped. */
+  function cleanParams(p) {
+    const o = {};
+    for (const k in P) { const v = +p[k]; o[k] = isFinite(v) && p[k] !== null && typeof p[k] !== 'object' && typeof p[k] !== 'boolean' ? Math.min(P[k].max, Math.max(P[k].min, v)) : P[k].def; }
+    for (const k in STEPPED) { const v = p[k]; o[k] = Number.isInteger(v) && v >= 0 && v < STEPPED[k].items.length ? v : STEPPED[k].def; }
+    for (const k in FMP) { const d = FMP[k], raw = p[k], v = +raw, ok = isFinite(v) && raw !== null && typeof raw !== 'object' && typeof raw !== 'boolean';
+      o[k] = !ok ? d.def : d.min === undefined ? Math.round(v) : Math.min(d.max, Math.max(d.min, v)); }
+    o.alg = Math.min(5, Math.max(0, o.alg)); o.o2fix = o.o2fix ? 1 : 0; o.o3fix = o.o3fix ? 1 : 0;
+    return o;
+  }
+  function cleanStage(x) {
+    x = x && typeof x === 'object' ? x : {};
+    const o = { on: 'on' in x ? (x.on ? 1 : 0) : 1 };
+    for (const k in SP) { const v = +x[k]; o[k] = isFinite(v) && x[k] !== null && typeof x[k] !== 'object' && typeof x[k] !== 'boolean' ? Math.min(SP[k].max, Math.max(SP[k].min, v)) : SP[k].def; }
+    return o;
+  }
 
   // the three LFO settings of the video, then some of our own
   const PRESETS = {
@@ -956,13 +973,14 @@ const FB = (function () {
   for (const k in P) st.params[k] = P[k].def;
   for (const k in STEPPED) st.params[k] = STEPPED[k].def;
   for (const k in FMP) st.params[k] = FMP[k].def;
-  try { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s) { Object.assign(st.params, migrate(s.params || {})); for (const k of ['master', 'preset', 'sel']) if (k in s) st[k] = s[k]; if (Array.isArray(s.stages) && s.stages.length) st.stages = s.stages.slice(0, 16).map(x => Object.assign(stageDef(), x)); } } catch (e) {}
-  for (const k in FMP) { const d = FMP[k], v = +st.params[k]; st.params[k] = !isFinite(v) ? d.def : d.min === undefined ? Math.round(v) : Math.min(d.max, Math.max(d.min, v)); }
-  st.params.alg = Math.min(5, Math.max(0, st.params.alg));
-  for (const k in P) { const v = +st.params[k]; st.params[k] = isFinite(v) ? Math.min(P[k].max, Math.max(P[k].min, v)) : P[k].def; }
+  try { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s) { Object.assign(st.params, migrate(s.params || {})); for (const k of ['master', 'preset', 'sel']) if (k in s) st[k] = s[k]; if (Array.isArray(s.stages) && s.stages.length) st.stages = s.stages.slice(0, 16).map(cleanStage); } } catch (e) {}
+  st.params = cleanParams(st.params || {});
+  st.master = typeof st.master === 'number' && isFinite(st.master) ? Math.min(1, Math.max(0, st.master)) : 0.7;
+  if (typeof st.preset !== 'string') st.preset = 'Slow sweep';
   if (st.params.src > 1) st.params.src = 1;   // a file or the microphone must be chosen again after a reload
   st.sel = Math.min(st.stages.length - 1, Math.max(0, st.sel | 0));
   let MINE = []; try { MINE = JSON.parse(localStorage.getItem(LSP) || '[]'); } catch (e) { MINE = []; }
+  MINE = Array.isArray(MINE) ? MINE.filter(m => m && typeof m.n === 'string' && m.v && typeof m.v === 'object' && !Array.isArray(m.v)).slice(0, 200) : [];
   const save = () => { try { localStorage.setItem(LS, JSON.stringify({ params: st.params, stages: st.stages, sel: st.sel, master: st.master, preset: st.preset })); } catch (e) {} };
 
   // ---- the engine's view of the state ----
@@ -1167,12 +1185,13 @@ const FB = (function () {
 
   // ---- presets ----
   function applyPreset(v) {
+    if (!v || typeof v !== 'object') return;
     const base = {}; for (const k in P) base[k] = P[k].def; for (const k in STEPPED) base[k] = STEPPED[k].def; for (const k in FMP) base[k] = FMP[k].def;
     const keep = { src: st.params.src, pitch: st.params.pitch };
     const o = migrate(Object.assign({}, v)); const n = o.stages, so = o.stage; delete o.stages; delete o.stage;
-    st.params = Object.assign(base, o);
+    st.params = cleanParams(Object.assign(base, o));
     if (!('src' in v)) { st.params.src = keep.src; st.params.pitch = keep.pitch; }
-    st.stages = Array.isArray(n) ? n.map(x => Object.assign(stageDef(), x)) : stagesN(n || 12, so); st.sel = 0;
+    st.stages = Array.isArray(n) && n.length ? n.slice(0, 16).map(cleanStage) : stagesN(Number.isInteger(n) && n >= 1 && n <= 16 ? n : 12, so).map(cleanStage); st.sel = 0;
     ui.sync(); renderChips(); showStage(); send(); sendStages(); save(); markPads();
     if (node) node.port.postMessage({ type: 'clear' });
     hist.length = 0;
