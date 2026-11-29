@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>cybersynth v0.83</title>
+    <title>cybersynth v0.84</title>
     <script>
         // day / night: 'night' (default), 'day' or 'auto' (follows the device); set before the page is drawn
         (function () {
@@ -2415,6 +2415,7 @@
         // ---- folding: a section can be folded away (its button); the Visualisierung card folds all four visualizers and then they are not drawn at all ----
         const foldState = {};
         function setFold(key, folded) {
+            if (typeof key !== 'string' || !/^[\w-]+$/.test(key)) return;   // keys come from the saved state
             foldState[key] = !!folded;
             document.querySelectorAll(`.fold-btn[data-key="${key}"]`).forEach(btn => {
                 btn.setAttribute('aria-expanded', String(!folded));
@@ -2796,11 +2797,12 @@ const PAN_LFO = [0, 0, 0, 0, 0], PAN_DEF = [-0.8, -0.4, 0, 0.4, 0.8]; let panLfo
         }
 
         function rvSet(st) {   // set all four values (slots) without events
-            for (const k of ['mix', 'time', 'damp', 'loop']) if (typeof st[k] === 'number') RV[k] = st[k];
+            const lim = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);   // a value from a slot or a file: a number inside its range, otherwise the value stays
+            RV.mix = lim(st.mix, 0, 1, RV.mix); RV.time = lim(st.time, 0.4, 4, RV.time); RV.damp = lim(st.damp, 0, 1, RV.damp); RV.loop = lim(st.loop, 0, 1, RV.loop);
             ['mix', 'time', 'damp', 'loop'].forEach(k => { document.getElementById('rv' + k[0].toUpperCase() + k.slice(1)).value = RVMAP[k].to(RV[k]); });
-            if (st.filter) { FXF.hp = st.filter.hp; FXF.lp = st.filter.lp; FXF.q = st.filter.q; FXF.drive = st.filter.drive; FXF.mix = typeof st.filter.mix === 'number' ? Math.max(0, Math.min(1, st.filter.mix)) : 1; document.getElementById('fxfMix').value = FXF.mix;
+            if (st.filter && typeof st.filter === 'object') { FXF.hp = lim(st.filter.hp, 20, 8000, 20); FXF.lp = lim(st.filter.lp, 200, 20000, 20000); FXF.q = lim(st.filter.q, 0.5, 30, 0.71); FXF.drive = lim(st.filter.drive, 0, 1, 0); FXF.mix = lim(st.filter.mix, 0, 1, 1); document.getElementById('fxfMix').value = FXF.mix;
                 document.getElementById('fxfHp').value = hpToPos(FXF.hp); document.getElementById('fxfLp').value = lpToPos(FXF.lp); document.getElementById('fxfRes').value = qToPos(FXF.q); document.getElementById('fxfDrive').value = FXF.drive; fxfLabels(); fxfApply(); }
-            if (st.xm) { XM.on = !!st.xm.on; XM.mode = st.xm.mode; XM.amt = st.xm.amt; XM.loop = st.xm.loop;
+            if (st.xm && typeof st.xm === 'object') { XM.on = st.xm.on === true; XM.mode = [0, 1, 2, 3].includes(+st.xm.mode) && typeof st.xm.mode !== 'boolean' ? +st.xm.mode : 0; XM.amt = lim(st.xm.amt, 0, 1, 0.5); XM.loop = lim(st.xm.loop, 0, 1, 0.3);
                 document.getElementById('xmOn').checked = XM.on; document.getElementById('xmMode').value = XM.mode; document.getElementById('xmAmt').value = XM.amt; document.getElementById('xmLoop').value = XM.loop; xmLabels(); xmApply(); }
             rvLabels(); rvApply(); rvRebuild();
         }
@@ -2870,7 +2872,7 @@ const PAN_LFO = [0, 0, 0, 0, 0], PAN_DEF = [-0.8, -0.4, 0, 0.4, 0.8]; let panLfo
         }
         // the slots live in the browser (localStorage) and survive a restart; a second copy (.bak) is kept, so a broken write loses nothing; export / import as a file
         const SLOT_KEY = 'cybersynth.slots.v1';
-        const slotValid = o => !!o && typeof o === 'object' && !!ENGINES[o.engine] && Array.isArray(o.ch) && (o.ch.length === NUM_CHANNELS || o.ch.length === NUM_CHANNELS - 1) && Array.isArray(o.matrix);
+        const slotValid = o => !!o && typeof o === 'object' && typeof o.engine === 'string' && Object.prototype.hasOwnProperty.call(ENGINES, o.engine) && Array.isArray(o.ch) && (o.ch.length === NUM_CHANNELS || o.ch.length === NUM_CHANNELS - 1) && o.ch.every(c => !!c && typeof c === 'object') && Array.isArray(o.matrix);
         function slotMsg(t, warn) { const e = document.getElementById('slotMsg'); if (e) { e.innerText = t || ''; e.classList.toggle('text-rose-400', !!warn); e.classList.toggle('text-slate-400', !warn); } }
         function slotsSave() {
             try {
@@ -2960,11 +2962,11 @@ const PAN_LFO = [0, 0, 0, 0, 0], PAN_DEF = [-0.8, -0.4, 0, 0.4, 0.8]; let panLfo
         function writeState() {
             try { localStorage.setItem(STORE, JSON.stringify(Object.assign(snapshot(), { folds: foldState, fx: fxState() }))); } catch (x) {}
         }
-        function loadState() { try { const o = JSON.parse(localStorage.getItem(STORE)); return o && ENGINES[o.engine] && Array.isArray(o.ch) && (o.ch.length === NUM_CHANNELS || o.ch.length === NUM_CHANNELS - 1) ? o : null; } catch (x) { return null; } }
+        function loadState() { try { const o = JSON.parse(localStorage.getItem(STORE)); return o && typeof o.engine === 'string' && Object.prototype.hasOwnProperty.call(ENGINES, o.engine) && Array.isArray(o.ch) && (o.ch.length === NUM_CHANNELS || o.ch.length === NUM_CHANNELS - 1) && o.ch.every(c => !!c && typeof c === 'object') ? o : null; } catch (x) { return null; } }
         function applyState(o) {
             if (o.lfo) lfoSet(o.lfo);
             const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
-            const mv = document.getElementById('masterVol'); mv.value = num(o.master, 0.5); document.getElementById('masterVol2').value = mv.value; document.getElementById('masterVal').innerText = document.getElementById('masterValTop').innerText = Math.round(+mv.value * 100) + ' %';
+            const mv = document.getElementById('masterVol'); mv.value = Math.max(0, Math.min(1, num(o.master, 0.5))); document.getElementById('masterVol2').value = mv.value; document.getElementById('masterVal').innerText = document.getElementById('masterValTop').innerText = Math.round(+mv.value * 100) + ' %';
             if (typeof o.depth === 'number') { foldDepth = Math.min(1, Math.max(0, o.depth)); document.getElementById('foldDepth').value = foldDepth; document.getElementById('foldDepthVal').innerText = Math.round(foldDepth * 100) + ' %'; applyDepth(); }
             if (typeof o.fold === 'number') { foldAmount = Math.min(1, Math.max(0, o.fold)); document.getElementById('foldAmt').value = foldAmount; document.getElementById('foldVal').innerText = Math.round(foldAmount * 100) + ' %'; rebuildFold(); }
             if (Array.isArray(o.comp)) o.comp.forEach((v, i) => { if (i < NUM_CHANNELS) compSet(i, v); });
@@ -2979,7 +2981,7 @@ const PAN_LFO = [0, 0, 0, 0, 0], PAN_DEF = [-0.8, -0.4, 0, 0.4, 0.8]; let panLfo
                 document.getElementById('driftTAmt').value = driftTAmount; document.getElementById('driftTVal').innerText = Math.round(driftTAmount * 100) + ' %';
             }
             if (o.homoeo) {
-                homoeostasisEnabled = !!o.homoeo.on; homoeostasisThreshold = num(o.homoeo.thresh, 0.75); homoeostasisRelease = num(o.homoeo.release, 300);
+                homoeostasisEnabled = !!o.homoeo.on; homoeostasisThreshold = Math.max(0.1, Math.min(1, num(o.homoeo.thresh, 0.75))); homoeostasisRelease = Math.max(50, Math.min(2000, Math.round(num(o.homoeo.release, 300))));
                 document.getElementById('homoeoToggle').checked = homoeostasisEnabled;
                 autoSpark = o.homoeo.spark !== false; document.getElementById('sparkToggle').checked = autoSpark;
                 document.getElementById('homoeoThresh').value = homoeostasisThreshold; document.getElementById('homoeoThreshVal').innerText = homoeostasisThreshold.toFixed(2);
@@ -2987,7 +2989,7 @@ const PAN_LFO = [0, 0, 0, 0, 0], PAN_DEF = [-0.8, -0.4, 0, 0.4, 0.8]; let panLfo
             }
             const oldN = o.ch.length < NUM_CHANNELS;                 // a state of four channels: the fifth channel is silent in the matrix (its row and column are 0) and keeps the basic setting of the topology
             if (Array.isArray(o.matrix)) for (let i = 0; i < NUM_CHANNELS; i++) for (let j = 0; j < NUM_CHANNELS; j++) {
-                const val = oldN && (i >= o.ch.length || j >= o.ch.length) ? 0 : num(o.matrix[i] && o.matrix[i][j], matrixValues[i][j]);
+                const val = oldN && (i >= o.ch.length || j >= o.ch.length) ? 0 : Math.max(0, Math.min(2, num(o.matrix[i] && o.matrix[i][j], matrixValues[i][j])));   // inside the range of the matrix knob
                 matrixValues[i][j] = val; lastApplied[i][j] = NaN; document.getElementById(`mKnob_${i}_${j}`).value = val; document.getElementById(`mVal_${i}_${j}`).innerText = val.toFixed(2);
             }
             o.ch.forEach((c, i) => setChannelUI(i, { type: ['bandpass', 'lowpass', 'highpass', 'notch', 'allpass'].includes(c.type) ? c.type : 'lowpass', freq: Math.min(F_MAX, Math.max(F_MIN, num(c.freq, 440))),
