@@ -1016,16 +1016,30 @@ function catChip(n){ if(!n) return ''; const k=catOf(n);
 function catMark(n){ if(!n) return ''; const k=catOf(n);
   return `<span class="cat-mark" style="background:${k.t};color:${k.c}" title="${esc(n)}">${ico(k.i,14)}</span>`; }
 
-const APP_VER='5.34';
+const APP_VER='5.35';
 // Hoechstzahl gleichzeitig sichtbarer Aufgaben je Quadrant.
 // Bewusst niedrig: die Matrix soll Ueberblick geben, nicht die ganze Last zeigen.
 const MAX_SICHTBAR=3;
 const aufgeklappt=new Set();   // nur fuer diese Sitzung, wird nicht gespeichert
 function toggleQ(q){aufgeklappt.has(q)?aufgeklappt.delete(q):aufgeklappt.add(q);renderMatrix();}        // einzige Stelle, an der die Version gepflegt wird
-const APP_DATE='17.10.2026';
+const APP_DATE='30.11.2026';
 const STORE = 'focus_v3';
 let tasks = [];
 try { tasks = JSON.parse(localStorage.getItem(STORE)||'[]'); } catch(e){}
+// Gespeichertes wird beim Laden geprüft, damit ein kaputter Eintrag die App nicht anhält:
+// nur echte Einträge, Text bleibt Text, Kennungen ohne Sonderzeichen. Unbekannte Felder bleiben erhalten.
+const idGut = (v,i) => { v=(typeof v==='string'||typeof v==='number')?String(v):''; return /^[\w.-]{1,40}$/.test(v) ? v : 'x'+i+Date.now().toString(36); };
+const nurEintraege = a => (Array.isArray(a)?a:[]).filter(x => x && typeof x==='object' && !Array.isArray(x));
+const textOderLeer = v => typeof v==='string' ? v : '';
+tasks = nurEintraege(tasks);
+tasks.forEach((t,i) => {
+  t.id = idGut(t.id,i); t.title = textOderLeer(t.title); t.notes = textOderLeer(t.notes);
+  ['cat','deadline','rec','completed','created'].forEach(k => { if(t[k]!=null && typeof t[k]!=='string') t[k]=null; });
+  if(t.dur!=null && !(isFinite(Number(t.dur)) && Number(t.dur)>=0 && typeof t.dur!=='object' && typeof t.dur!=='boolean')) t.dur=null;
+  if(t.q!=null && ([1,2,3,4].indexOf(Number(t.q))<0 || typeof t.q==='object' || typeof t.q==='boolean')) t.q=null;
+  if(t.ord!=null && !((typeof t.ord==='number'||typeof t.ord==='string') && isFinite(Number(t.ord)))) t.ord=null;
+  if(typeof t.status!=='string') t.status='active';
+});
 
 // Der Tag der Aufgaben beginnt um 03:00: Sachen von morgen erscheinen erst dann als "heute".
 const TAG_AB_STUNDE=3;
@@ -1055,7 +1069,7 @@ const score = t => {
   return s;
 };
 const saveTasks = () => localStorage.setItem(STORE, JSON.stringify(tasks));
-const esc = s => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');   // auch Anführungszeichen: der Text steht teils in Attributen
 const fmtDur = m => (m==null||!isFinite(m))?'':(m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'min':''));
 const fmtDL = t => {
   const d=daysLeft(t);
@@ -1654,10 +1668,10 @@ function loeschenAlles(){
 // TÄGLICH — feste Routinen (Müll, Spülen ...), nicht in der Matrix. Eigener Tag ab 03:00.
 const TD_ANZEIGE_AB=5;   // tägliche Aufgaben erscheinen auf Jetzt erst ab 05:00 Uhr
 const TD_KEY='mmm.focus.taeglich', TD_DONE_KEY='mmm.focus.taeglich.erledigt', TD_MIGR_KEY='mmm.focus.taeglich.uebernommen';
-function tdListe(){ try{ const a=JSON.parse(localStorage.getItem(TD_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; } }
+function tdListe(){ try{ const a=nurEintraege(JSON.parse(localStorage.getItem(TD_KEY)||'[]')); a.forEach((r,i)=>{ r.id=idGut(r.id,i); r.name=textOderLeer(r.name); }); return a; }catch(_){ return []; } }
 function tdSpeichern(a){ try{ localStorage.setItem(TD_KEY,JSON.stringify(a)); }catch(_){} }
 function tdTagKey(){ const d=today(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function tdErledigt(){ try{ const o=JSON.parse(localStorage.getItem(TD_DONE_KEY)||'{}')||{}; return o.tag===tdTagKey()?(o.ids||{}):{}; }catch(_){ return {}; } }
+function tdErledigt(){ try{ const o=JSON.parse(localStorage.getItem(TD_DONE_KEY)||'{}')||{}; return (o.tag===tdTagKey() && o.ids && typeof o.ids==='object' && !Array.isArray(o.ids))?o.ids:{}; }catch(_){ return {}; } }
 function tdErledigtSchreiben(ids){ try{ localStorage.setItem(TD_DONE_KEY,JSON.stringify({tag:tdTagKey(),ids})); }catch(_){} }
 function tdNeu(){
   const el=document.getElementById('td-input'); const n=(el.value||'').trim(); if(!n) return;
@@ -1720,11 +1734,11 @@ function basisToggle(k){
 }
 // Medikamente: eigene Liste mit Name und Uhrzeit; ohne Eintrag bleibt der eine Schalter
 const MEDI_KEY='mmm.focus.medis';
-function medisLesen(){ try{ const a=JSON.parse(localStorage.getItem(MEDI_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; } }
+function medisLesen(){ try{ const a=nurEintraege(JSON.parse(localStorage.getItem(MEDI_KEY)||'[]')); a.forEach((x,i)=>{ x.id=idGut(x.id,i); x.name=textOderLeer(x.name); if(!/^\d\d:\d\d$/.test(x.zeit||'')) x.zeit='08:00'; }); return a; }catch(_){ return []; } }
 function medisSchreiben(a){ try{ localStorage.setItem(MEDI_KEY,JSON.stringify(a)); }catch(_){} }
 const AUF_STUNDE_ENDE=12;   // ab 12 Uhr ohne Tap verschwindet "Aufgestanden" einfach
 const AUFZEIT_KEY='mmm.focus.aufstehzeit';
-function aufZeiten(){ let o={}; try{ o=JSON.parse(localStorage.getItem(AUFZEIT_KEY)||'{}')||{}; }catch(_){} return {wt:o.wt||'09:00',we:o.we||'10:00'}; }
+function aufZeiten(){ let o={}; try{ o=JSON.parse(localStorage.getItem(AUFZEIT_KEY)||'{}')||{}; }catch(_){} const z=(v,d)=>/^\d\d:\d\d$/.test(typeof v==='string'?v:'')?v:d; return {wt:z(o.wt,'09:00'),we:z(o.we,'10:00')}; }
 function aufSetzen(w,v){ if(!/^\d\d:\d\d$/.test(v||'')) return; const o=aufZeiten(); o[w]=v; try{ localStorage.setItem(AUFZEIT_KEY,JSON.stringify(o)); }catch(_){} }
 function aufLimit(d){ const z=aufZeiten(), t=(d.getDay()===0||d.getDay()===6)?z.we:z.wt, [h,m]=t.split(':').map(Number); return h*60+m; }   // Minuten, Standard: Mo-Fr 09:00, Sa/So 10:00
 function basisSchreiben(b){ try{ localStorage.setItem(BASIS_KEY,JSON.stringify(b)); }catch(_){} }
@@ -1883,7 +1897,7 @@ const LOG_KEY='mmm.focus.log';
 const LOG_MANUELL=[['substanz','Substanz'],['overload','Overload'],['hyperfokus','Hyperfokus'],['crash','Crash']];
 const LOG_AUTO=[['task_done','Aufgabe erledigt'],['medi','Medikamente'],['aufgestanden','Aufgestanden']];
 const logName=k=>(LOG_MANUELL.concat(LOG_AUTO).find(x=>x[0]===k)||[k,k])[1];
-function logLesen(){ try{ const a=JSON.parse(localStorage.getItem(LOG_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; } }
+function logLesen(){ try{ return nurEintraege(JSON.parse(localStorage.getItem(LOG_KEY)||'[]')).filter(x=>typeof x.e==='string' && (typeof x.t==='string'||typeof x.t==='number') && !isNaN(new Date(x.t))); }catch(_){ return []; } }
 function logSchreiben(a){ try{ localStorage.setItem(LOG_KEY,JSON.stringify(a.slice(-20000))); }catch(_){} }
 function logEv(e){ const a=logLesen(); a.push({t:new Date().toISOString(),e}); logSchreiben(a); }
 function logTap(e,btn){
@@ -2290,6 +2304,7 @@ const THEMA_KEY='focus_thema';
 const systemDunkel = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 let thema = 'auto';
 try { thema = localStorage.getItem(THEMA_KEY) || 'auto'; } catch(_){}
+if(['auto','dunkel','hell'].indexOf(thema)<0) thema='auto';
 
 function themaAnwenden(){
   const w=document.documentElement;
