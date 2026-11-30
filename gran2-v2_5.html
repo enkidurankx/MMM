@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>GRAN.2 v2.4</title>
+    <title>GRAN.2 v2.5</title>
     <style>
         :root {
             /* Palette is role-based, not decorative, and every text colour was
@@ -62,7 +62,7 @@
             padding-bottom: 8px; letter-spacing: 1px; text-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
             display: flex; justify-content: space-between; align-items: flex-end;
         }
-        h1::after { content: 'v2.4'; font-size: 10px; color: var(--accent-amber); letter-spacing: 2px; }
+        h1::after { content: 'v2.5'; font-size: 10px; color: var(--accent-amber); letter-spacing: 2px; }
         
         .file-input { 
             margin-bottom: 12px; padding: 12px; border: 1px solid var(--border); 
@@ -995,8 +995,20 @@
         if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); initAudioGraph(); }
         const tBtn = document.getElementById('toggleBtn'), rBtn = document.getElementById('recBtn'), reader = new FileReader();
         tBtn.disabled = true; tBtn.textContent = "DECODING_DATA...";
+        // a file that is no sound (or cannot be read): say so and go back to the state before, the sample loaded earlier stays
+        const fail = () => {
+            tBtn.textContent = "FILE_ERROR";
+            setTimeout(() => {
+                if (isPlaying) setBtnIcon(tBtn, 'stop', "HALT_PLAY"); else setBtnIcon(tBtn, 'play', "INIT_PLAY");
+                tBtn.disabled = !audioBuffer;
+            }, 1600);
+        };
+        reader.onerror = fail;
         reader.onload = async (ev) => {
-            audioBuffer = await audioCtx.decodeAudioData(ev.target.result);
+            let buf = null;
+            try { buf = await audioCtx.decodeAudioData(ev.target.result); } catch (err) { buf = null; }
+            if (!buf || !buf.length) { fail(); return; }
+            audioBuffer = buf;
             audioData = audioBuffer.getChannelData(0);
             tBtn.disabled = false; tBtn.textContent = "INIT_PLAY";
             rBtn.disabled = false;
