@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Volca Drum v0.3</title>
+<title>Volca Drum v0.4</title>
 <style>
   :root{
     --bg:#17181b; --panel:#24262b; --raised:#31343b; --section:#1e2024;
@@ -230,6 +230,15 @@ const CCS=ALL.map(p=>p.cc);
 const ZONES=['Sine','Saw','Tri','Sqr','Noise'], ZC=[12,38,64,90,116];
 const INIT={10:64,14:6,15:6,17:127,18:0,20:0,21:0,23:64,24:64,26:64,27:64,29:0,30:0,46:64,47:64,49:0,50:0,51:0,52:127,103:0,116:0,117:0,118:0,119:64};
 const clamp=v=>Math.max(0,Math.min(127,Math.round(v)));
+// Everything that comes from a file or from the browser's storage is rebuilt from known fields only:
+// text stays text, values stay 0..127, unknown fields are dropped.
+const cleanV=v=>{const o=Object.assign({},INIT);if(v&&typeof v==='object')CCS.forEach(cc=>{const x=v[cc];if(typeof x==='number'&&isFinite(x))o[cc]=clamp(x);});return o;};
+const cleanStr=(t,d,n)=>typeof t==='string'?t.slice(0,n):d;
+const cleanSound=s=>(s&&typeof s==='object'&&!Array.isArray(s))?{id:(typeof s.id==='string'&&/^[\w-]{1,40}$/.test(s.id))?s.id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+  name:cleanStr(s.name,'Sound',60),v:cleanV(s.v),tags:Array.isArray(s.tags)?s.tags.filter(t=>typeof t==='string').slice(0,20).map(t=>t.slice(0,30)):[],notes:cleanStr(s.notes,'',2000),fav:s.fav===true}:null;
+const cleanKit=k=>(k&&typeof k==='object'&&Array.isArray(k.parts))?{name:cleanStr(k.name,'Kit',60),parts:Array.from({length:6},(_,i)=>{const q=(k.parts[i]&&typeof k.parts[i]==='object')?k.parts[i]:{};
+  return {name:cleanStr(q.name,'Part '+(i+1),60),v:cleanV(q.v),locks:Array.isArray(q.locks)?q.locks.filter(c=>CCS.includes(c)):[]};})}:null;
+const cleanList=(a,f)=>(Array.isArray(a)?a:[]).slice(0,5000).map(f).filter(Boolean);
 const mkSound=(name,v,o={})=>({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,v:Object.assign({},INIT,v),tags:[],notes:'',fav:false,...o});
 
 // Starter library = the MMM Sound Cards 01 (values from the generator), flagged by tag "card".
@@ -249,7 +258,9 @@ const KEY='mmm-volcadrum-v1';
 let S={ lib:STARTERS(), kits:[], kit:null, sel:0, ch:0 };
 function newKit(){return {name:'New kit',parts:Array.from({length:6},(_,i)=>({name:'Part '+(i+1),v:Object.assign({},INIT),locks:[]}))};}
 S.kit=newKit();
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.lib){S=Object.assign(S,j);S.kit.parts.forEach(p=>{p.locks=p.locks||[];p.v=Object.assign({},INIT,p.v);});}}catch(e){}}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&typeof j==='object'&&Array.isArray(j.lib)){
+  S.lib=cleanList(j.lib,cleanSound);S.kits=cleanList(j.kits,cleanKit);S.kit=cleanKit(j.kit)||newKit();
+  S.sel=(Number.isInteger(j.sel)&&j.sel>=0&&j.sel<6)?j.sel:0;S.ch=(Number.isInteger(j.ch)&&j.ch>=0&&j.ch<16)?j.ch:0;}}catch(e){}}
 let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},200);}
 load();
 const part=()=>S.kit.parts[S.sel];
@@ -274,8 +285,10 @@ async function connect(){
 function fillPorts(){
   const o=$('selOut'),i=$('selIn'),po=o.value,pi=i.value;
   o.innerHTML='<option value="">— none —</option>';i.innerHTML='<option value="">— none —</option>';
-  access.outputs.forEach(p=>o.insertAdjacentHTML('beforeend',`<option value="${p.id}">${p.name}</option>`));
-  access.inputs.forEach(p=>i.insertAdjacentHTML('beforeend',`<option value="${p.id}">${p.name}</option>`));
+  // device names come from outside: set as text, never as HTML
+  const opt=(sel,p)=>{const e=document.createElement('option');e.value=p.id;e.textContent=p.name;sel.appendChild(e);};
+  access.outputs.forEach(p=>opt(o,p));
+  access.inputs.forEach(p=>opt(i,p));
   const vo=[...access.outputs.values()].find(p=>/volca\s*drum/i.test(p.name));
   const vi=[...access.inputs.values()].find(p=>/volca\s*drum/i.test(p.name));
   o.value=po||(vo?vo.id:'');i.value=pi||(vi?vi.id:'');pickPorts();
@@ -393,7 +406,7 @@ function saveSound(name,v,extra){
   S.lib.unshift(s);renderLib();fillMorph();save();say(`Saved “${s.name}” to library`,'ok');
 }
 function fillMorph(){
-  ['mA','mB'].forEach(id=>{const e=$(id),v=e.value;e.innerHTML=S.lib.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');if(v&&S.lib.some(s=>s.id===v))e.value=v;});
+  ['mA','mB'].forEach(id=>{const e=$(id),v=e.value;e.innerHTML=S.lib.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');if(v&&S.lib.some(s=>s.id===v))e.value=v;});
   if($('mB').selectedIndex===$('mA').selectedIndex&&S.lib.length>1)$('mB').selectedIndex=1;
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -449,9 +462,10 @@ function exportMid(){ // SMF type 0, PPQ 96: bar 1 = CC setup of all 6 parts, ba
   say('Exported .mid — bar 1 sets all 6 parts; play it into the Volca Drum, then bars 2–3 audition.','ok');
 }
 function exportJson(){dl('volcadrum-library.json',JSON.stringify({app:'mmm-volcadrum',version:1,lib:S.lib,kits:S.kits},null,1),'application/json');}
-function importJson(f){const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.lib&&!j.kits)throw new Error('not a library file');
-  const ids=new Set(S.lib.map(s=>s.id));let n=0;(j.lib||[]).forEach(s=>{if(!ids.has(s.id)){S.lib.push(s);n++;}});
-  (j.kits||[]).forEach(k=>S.kits.push(k));renderAll();save();say(`Imported ${n} sounds, ${(j.kits||[]).length} kits`,'ok');}catch(e){say('Import failed: '+e.message,'err');}};r.readAsText(f);}
+function importJson(f){const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j||typeof j!=='object'||(!Array.isArray(j.lib)&&!Array.isArray(j.kits)))throw new Error('not a library file');
+  const lib=cleanList(j.lib,cleanSound),kits=cleanList(j.kits,cleanKit);
+  const ids=new Set(S.lib.map(s=>s.id));let n=0;lib.forEach(s=>{if(!ids.has(s.id)){ids.add(s.id);S.lib.push(s);n++;}});
+  kits.forEach(k=>S.kits.push(k));renderAll();save();say(`Imported ${n} sounds, ${kits.length} kits`,'ok');}catch(e){say('Import failed: '+e.message,'err');}};r.readAsText(f);}
 
 // ───────────────────────── Wire-up ─────────────────────────
 for(let i=1;i<=16;i++)$('selCh').insertAdjacentHTML('beforeend',`<option value="${i-1}">${i}</option>`);
