@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#1b1b1f" id="theme-color-meta">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <title>Disk.rot v1.2</title>
+    <title>Disk.rot v1.3</title>
     <style>
         /* ============ Discman housing — dark / black plastic ============ */
         :root {
@@ -733,7 +733,7 @@
 <body>
 
     <header>
-        <h1><span class="logo">Disk.rot</span><span class="model">CD Degradation Player &middot; v1.2</span></h1>
+        <h1><span class="logo">Disk.rot</span><span class="model">CD Degradation Player &middot; v1.3</span></h1>
         <div class="header-right">
             <button id="theme-btn" class="theme-switch" aria-label="Switch between night and day finish" aria-pressed="false">
                 <span class="ts-label">Day</span>
@@ -2038,8 +2038,11 @@ registerProcessor('disc-rot-processor', DiscRotProcessor);
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
             }
-            const arrayBuffer = await file.arrayBuffer();
-            audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+            // a file that is no sound: say so and keep what was loaded before
+            let decoded = null;
+            try { decoded = await audioCtx.decodeAudioData(await file.arrayBuffer()); } catch (err) { decoded = null; }
+            if (!decoded || !decoded.length) { fileStatus.textContent = "Could not read that file (no audio)"; e.target.value = ''; return; }
+            audioBuffer = decoded;
             fileStatus.textContent = `${file.name} (${Math.round(audioBuffer.duration)}s)`;
             playBtn.disabled = false;
             exportBtn.disabled = false;
