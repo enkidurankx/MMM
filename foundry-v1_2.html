@@ -4349,7 +4349,7 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
   BG.parseMix = function (str) {
     if (str == null || str === '') return null;
     const ids = String(str).split(',').map(function (s) { return s.trim(); })
-      .filter(function (id) { return !!BG.KERNELS[id]; });
+      .filter(function (id) { return Object.prototype.hasOwnProperty.call(BG.KERNELS, id); });   // MMM-Korrektur: nur Stile, die es gibt
     return ids.length ? ids : null;
   };
 
@@ -4501,6 +4501,28 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
       }
       state.params[key] = value;
     });
+    /* MMM-Korrektur: Werte aus einem Link nur übernehmen, wenn es den Regler gibt, und nur in seinem Bereich
+       (ein präparierter Link ließ die Seite einfrieren). */
+    (function () {
+      const own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+      if (state.style !== 'mix' && !(state.style && own(BG.KERNELS, state.style))) state.style = null;
+      const spec = {};
+      BG.GLOBAL_PARAMS.forEach(function (s) { spec[s.key] = s; });
+      const ids = state.style && state.style !== 'mix' ? [state.style] : Object.keys(BG.KERNELS);
+      ids.forEach(function (id) { (BG.KERNELS[id].params || []).forEach(function (s) { if (!own(spec, s.key)) spec[s.key] = s; }); });
+      const clean = {};
+      Object.keys(state.params).forEach(function (key) {
+        const v = state.params[key];
+        if (key === 'mix') { if (typeof v === 'string' && v.length <= 200 && /^[A-Za-z0-9_, -]*$/.test(v)) clean.mix = v; return; }
+        if (!own(spec, key)) return;
+        const s = spec[key];
+        if (s.type === 'check') { if (typeof v === 'boolean') clean[key] = v; return; }
+        if (s.type === 'select') { if (typeof v === 'string' && (key === 'palette' ? own(BG.PALETTES, v) : /^[A-Za-z0-9_-]{1,40}$/.test(v))) clean[key] = v; return; }
+        const n = typeof v === 'boolean' ? (v ? 1 : 0) : Number(v);
+        if (Number.isFinite(n) && typeof s.min === 'number' && typeof s.max === 'number') clean[key] = Math.min(s.max, Math.max(s.min, n));
+      });
+      state.params = clean;
+    })();
     return state;
   };
 

@@ -39,6 +39,19 @@ def main(src, out):
         sys.exit('Korrektur Zurück: Stelle nicht gefunden (Quelle geändert?).')
     html = html.replace(alt, "const back = el('button', 'btn', '← Gallery');\n      back.title = 'Back to the gallery';\n      back.addEventListener('click', function () {\n        openGallery();\n      });", 1)
 
+    # Korrektur 4: Werte aus einem Link (?style=&...) wurden ungeprüft übernommen; ein präparierter Link ließ die Seite
+    # einfrieren. Jetzt nur bekannte Regler, Zahlen im Bereich des Reglers, bekannte Paletten und Stile.
+    alt = '      state.params[key] = value;\n    });\n    return state;\n  };'
+    if alt not in html:
+        sys.exit('Korrektur Link-Werte: Stelle nicht gefunden (Quelle geändert?).')
+    html = html.replace(alt, "      state.params[key] = value;\n    });\n    /* MMM-Korrektur: Werte aus einem Link nur übernehmen, wenn es den Regler gibt, und nur in seinem Bereich\n       (ein präparierter Link ließ die Seite einfrieren). */\n    (function () {\n      const own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };\n      if (state.style !== 'mix' && !(state.style && own(BG.KERNELS, state.style))) state.style = null;\n      const spec = {};\n      BG.GLOBAL_PARAMS.forEach(function (s) { spec[s.key] = s; });\n      const ids = state.style && state.style !== 'mix' ? [state.style] : Object.keys(BG.KERNELS);\n      ids.forEach(function (id) { (BG.KERNELS[id].params || []).forEach(function (s) { if (!own(spec, s.key)) spec[s.key] = s; }); });\n      const clean = {};\n      Object.keys(state.params).forEach(function (key) {\n        const v = state.params[key];\n        if (key === 'mix') { if (typeof v === 'string' && v.length <= 200 && /^[A-Za-z0-9_, -]*$/.test(v)) clean.mix = v; return; }\n        if (!own(spec, key)) return;\n        const s = spec[key];\n        if (s.type === 'check') { if (typeof v === 'boolean') clean[key] = v; return; }\n        if (s.type === 'select') { if (typeof v === 'string' && (key === 'palette' ? own(BG.PALETTES, v) : /^[A-Za-z0-9_-]{1,40}$/.test(v))) clean[key] = v; return; }\n        const n = typeof v === 'boolean' ? (v ? 1 : 0) : Number(v);\n        if (Number.isFinite(n) && typeof s.min === 'number' && typeof s.max === 'number') clean[key] = Math.min(s.max, Math.max(s.min, n));\n      });\n      state.params = clean;\n    })();\n    return state;\n  };", 1)
+
+    # Korrektur 5: In einem Mix galt auch ein Name wie 'constructor' als Stil.
+    alt = '      .filter(function (id) { return !!BG.KERNELS[id]; });'
+    if alt not in html:
+        sys.exit('Korrektur Mix-Stile: Stelle nicht gefunden (Quelle geändert?).')
+    html = html.replace(alt, '      .filter(function (id) { return Object.prototype.hasOwnProperty.call(BG.KERNELS, id); });   // MMM-Korrektur: nur Stile, die es gibt', 1)
+
     # Zusatz: Dauerdrehung. Gibt der Zusatzdatei Zugriff auf Zustand und Zeichnen (BG._ui) ...
     alt = "  /* ---------- boot ---------- */"
     if alt not in html:
