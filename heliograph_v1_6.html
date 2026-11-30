@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Heliograph 1.5</title>
+<title>Heliograph 1.6</title>
 <style>
 :root{
   /* Palette: Messing und Grünspan auf See-Tinte */
@@ -1069,7 +1069,7 @@ const veil=document.getElementById('veil'),
       dlgRecipe=document.getElementById('dlgRecipe'),
       recipeBox=document.getElementById('recipeBox');
 function recipeString(){
-  const parts=['heliograph/1.5','palette='+state.palette,'mirror='+(state.mirror?1:0),'seed='+state.seed];
+  const parts=['heliograph/1.6','palette='+state.palette,'mirror='+(state.mirror?1:0),'seed='+state.seed];
   SLIDERS.forEach(s=>parts.push(s.id+'='+state[s.id]));
   return parts.join(' ');
 }
@@ -1098,10 +1098,12 @@ document.getElementById('recipeApply').addEventListener('click',()=>{
   recipeBox.value.trim().split(/\s+/).forEach(tok=>{
     const [k,v]=tok.split('=');
     if(v===undefined) return;
-    if(k==='palette'){ if(PALETTES[v]) state.palette=v; return; }
-    if(k==='mirror'){ state.mirror=+v?1:0; return; }
-    if(k==='seed'){ state.seed=parseInt(v)||0; return; }
-    if(paramDef(k)) state[k]=parseFloat(v);
+    // a recipe can come from anywhere: only known materials, and every number inside the range of its slider
+    if(k==='palette'){ if(Object.prototype.hasOwnProperty.call(PALETTES,v)) state.palette=v; return; }
+    if(k==='mirror'){ state.mirror=(v==='1')?1:0; return; }
+    if(k==='seed'){ const n=parseInt(v,10); if(isFinite(n)) state.seed=Math.min(99999,Math.max(0,n)); return; }
+    const d=paramDef(k), n=parseFloat(v);
+    if(d && isFinite(n)) state[k]=Math.min(d.max,Math.max(d.min,n));
   });
   selectParam(activeId,false); applyView(); requestRender();
   veil.classList.remove('open');
