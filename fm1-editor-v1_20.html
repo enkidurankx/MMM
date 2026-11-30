@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FM-1 v1.19</title>
+<title>FM-1 v1.20</title>
 <style>
   :root {
     --bg:#1a2a1f; --panel:#2c4433; --raised:#3a5a43; --section:#243a2b;
@@ -501,7 +501,10 @@ function sendBytes(b,quiet){if(!midiOut){say('No MIDI output selected — press 
   catch(e){mlog('TX FAILED: '+e.name+': '+e.message);say('MIDI send failed: '+e.name+': '+e.message,'err');return false;}}
 let lastMs=0;
 function diag(){const d=$('#midi-diag');if(!midiAccess){d.textContent='not connected';return;}
-  const o=midiOut;d.innerHTML=(o?'out: <b>'+o.name+'</b>'+(o.manufacturer?' ('+o.manufacturer+')':'')+' · '+o.state+'/'+o.connection:'no output selected')+' · SysEx <b style="color:'+(midiAccess.sysexEnabled===false?'var(--warn)':'var(--ok)')+'">'+(midiAccess.sysexEnabled===false?'BLOCKED':'allowed')+'</b>';}
+  // device name and maker come from outside: set as text, never as HTML
+  const o=midiOut;d.textContent='';
+  if(o){const n=document.createElement('b');n.textContent=o.name;d.append('out: ',n,(o.manufacturer?' ('+o.manufacturer+')':'')+' · '+o.state+'/'+o.connection);}else d.append('no output selected');
+  const x=document.createElement('b');x.style.color=midiAccess.sysexEnabled===false?'var(--warn)':'var(--ok)';x.textContent=midiAccess.sysexEnabled===false?'BLOCKED':'allowed';d.append(' · SysEx ',x);}
 let attachedId='';
 function attachInput(){if(!midiAccess)return;const want=midiOut?midiOut.name:'';let inp=null;
   for(const i of midiAccess.inputs.values()){if(i.name===want||/fm-?1/i.test(i.name)){inp=i;break;}}
