@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>chop.4 v0.7</title>
+<title>chop.4 v0.8</title>
 <style>
   :root{ --h:35; --t1:35; --t2:205; --t3:150; --t4:265; --t5:175; --t6:100; }
 /*fb:css*/
@@ -886,6 +886,10 @@ const FB = (function () {
   } catch (e) {}
   for (const k in P) { const v = +st.params[k]; st.params[k] = isFinite(v) ? Math.min(P[k].max, Math.max(P[k].min, v)) : P[k].def; }
   for (const k in STEPPED) { const v = Math.round(+st.params[k]); st.params[k] = isFinite(v) && v >= 0 && v < STEPPED[k].items.length ? v : STEPPED[k].def; }
+  // the rest of a saved state: levels stay between 0 and 1 (a wrong number here would be a wrong volume), switches are on or off
+  { const lvl = (v, d) => (typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
+    st.master = lvl(st.master, 0.6); st.vg = st.vg.map(v => lvl(v, 1)); st.t = st.t.map(v => (v ? 1 : 0)); st.mute = st.mute.map(v => (v ? 1 : 0));
+    if (typeof st.micId !== 'string') st.micId = ''; st.micFold = st.micFold !== false; }
   const save = () => { try { localStorage.setItem(LS, JSON.stringify({ params: st.params, t: st.t, vg: st.vg, mute: st.mute, master: st.master, micId: st.micId, micFold: st.micFold })); } catch (e) {} };
 
   let ctx = null, node = null, gate = null, master = null, outGain = null, micSrc = null, micStream = null;
