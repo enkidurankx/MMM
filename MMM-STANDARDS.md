@@ -69,7 +69,7 @@ grep -o 'sym: "[^"]*"' index.html | sort | uniq -d
 - Der Hub selbst lädt nichts von außen. Seine Schriften sind eingebettet.
 
 Tabs und Gruppen (die Liste `GROUPS` in `index.html` ist maßgeblich):
-- Audio: Drums, Synths, Experimental Sound, Sample/FX, Editors.
+- Audio: Drums/Synths, Experimental Sound, Sample/FX, Editors.
 - IMG/Video (Tab-ID `visual`): Images, Video, Videosynth, Live Cam FX, Offline FX.
 - Div (ID `utility`): Mental, Tools.
 
