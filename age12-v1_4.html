@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>AGE·12 v1.4</title>
+<style>
+  :root{
+    /* Light, warm hardware chassis — old-MPC putty/beige plastic, orange LED accents */
+    --bg:#e4dfd1; --bg2:#d3cdba; --panel:#dcd6c5; --panel-raised:#f0ebdd;
+    --line:#b3a98f; --text:#2c2417; --text-dim:#7a6f57; --screen:#12190f;
+    --accent:#d97a1f; --accent-dim:#a85c14; --red:#b5392a; --green:#3f7a4a;
+    --on-accent:#fdf7ea;
+    --mono:"SF Mono","Roboto Mono",ui-monospace,Menlo,Consolas,monospace;
+    --sans:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+    --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);overflow:hidden;overscroll-behavior:none;}
+  #app{display:flex;flex-direction:column;height:100dvh;padding-top:var(--safe-t);padding-bottom:var(--safe-b);
+    background:
+      repeating-linear-gradient(100deg, rgba(0,0,0,.015) 0px, rgba(0,0,0,.015) 1px, transparent 1px, transparent 3px),
+      linear-gradient(175deg, var(--bg), var(--bg2) 85%);
+  }
+  header{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:2px solid var(--line);
+    background:linear-gradient(180deg,var(--panel-raised),var(--panel));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 2px 4px rgba(0,0,0,.08);
+  }
+  .brand{font-family:var(--mono);font-weight:800;letter-spacing:1px;color:var(--accent-dim);font-size:15px;text-shadow:0 1px 0 rgba(255,255,255,.5);}
+  .brand small{display:block;font-size:9px;color:var(--text-dim);letter-spacing:1.5px;font-weight:600;margin-top:2px;}
+
+  .fixed-top{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-bottom:2px solid var(--line);
+    background:linear-gradient(180deg, var(--bg2), var(--bg));box-shadow:0 2px 6px rgba(0,0,0,.06);}
+  main{flex:1 1 auto;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px;}
+
+  .waveform-wrap{flex:0 0 auto;background:var(--screen);border:2px solid var(--line);border-radius:6px;overflow:hidden;position:relative;
+    box-shadow:inset 0 2px 6px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.4);}
+  canvas#wave{display:block;width:100%;height:110px;}
+  .wave-label{position:absolute;top:6px;left:8px;font-family:var(--mono);font-size:9px;color:#8a9a7a;letter-spacing:1px;text-transform:uppercase;}
+  .wave-empty{display:flex;align-items:center;justify-content:center;height:110px;font-family:var(--mono);font-size:11px;color:#6a7a5f;text-align:center;padding:0 20px;}
+
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;}
+  .btnrow button{
+    flex:1 1 auto;min-width:90px;padding:13px 8px;
+    background:linear-gradient(180deg, var(--panel-raised), var(--panel));
+    border:1px solid var(--line); border-top-color:rgba(255,255,255,.7);
+    color:var(--text);font-family:var(--mono);font-size:12px;font-weight:700;border-radius:7px;letter-spacing:.3px;
+    box-shadow:0 2px 0 rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .btnrow button:active{box-shadow:inset 0 1px 3px rgba(0,0,0,.25);transform:translateY(1px);}
+  .btnrow button.primary{background:linear-gradient(180deg, #e6963f, var(--accent));color:var(--on-accent);border-color:var(--accent-dim);}
+  .btnrow button.play-btn{background:linear-gradient(180deg, #eef6ee, #cfe6d2);color:#215c30;border-color:rgba(63,122,74,.55);}
+  .btnrow button.on{background:linear-gradient(180deg, #6fb27e, var(--green));color:#08150a;border-color:var(--green);}
+  .btnrow button.danger{background:linear-gradient(180deg, #f6dbd6, #e3b3ab);color:#7a221a;border-color:rgba(181,57,42,.55);}
+  .btnrow button:disabled{opacity:.4;}
+
+  .sec-title{font-family:var(--mono);font-size:10px;color:var(--accent-dim);letter-spacing:1.5px;margin:2px 0 0;text-transform:uppercase;font-weight:700;}
+  .panel{background:linear-gradient(180deg, var(--panel-raised), var(--panel));border:1px solid var(--line);border-radius:8px;padding:10px 12px 4px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 1px 3px rgba(0,0,0,.06);}
+
+  .rowline{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(0,0,0,.08);}
+  .rowline:last-child{border-bottom:none;}
+  .rowline label{flex:0 0 110px;font-family:var(--mono);font-size:11px;color:var(--text-dim);line-height:1.3;font-weight:600;}
+  .rowline input[type=range]{flex:1 1 auto;-webkit-appearance:none;height:30px;background:transparent;}
+  .rowline input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.08));border-radius:3px;}
+  .rowline input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #f2a94f, var(--accent) 70%);border:1px solid var(--accent-dim);
+    box-shadow:0 2px 3px rgba(0,0,0,.3);
+  }
+  .rowline .val{flex:0 0 56px;text-align:right;font-family:var(--mono);font-size:11px;color:var(--accent-dim);font-weight:700;}
+
+  .presets{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0 10px;}
+  .presets button{
+    flex:1 1 auto;padding:8px 4px;background:linear-gradient(180deg, var(--panel-raised), var(--panel));border:1px solid var(--line);color:var(--text-dim);
+    font-family:var(--mono);font-size:10px;border-radius:5px;font-weight:600;
+    box-shadow:0 1px 0 rgba(0,0,0,.1), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .presets button.active{background:linear-gradient(180deg, #e6963f, var(--accent));color:var(--on-accent);border-color:var(--accent-dim);}
+
+  .hint{font-family:var(--mono);font-size:9.5px;color:var(--text-dim);line-height:1.5;padding:2px 2px 10px;}
+  .statrow{display:flex;gap:14px;padding:8px 0 2px;font-family:var(--mono);font-size:10px;color:var(--text-dim);flex-wrap:wrap;}
+  .statrow b{color:var(--accent-dim);}
+
+  #toast{
+    position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);
+    background:linear-gradient(180deg, var(--panel-raised), var(--panel));border:1px solid var(--line);color:var(--text);padding:9px 16px;
+    border-radius:7px;font-family:var(--mono);font-size:11px;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s;
+    box-shadow:0 3px 8px rgba(0,0,0,.2);
+  }
+  #toast.show{opacity:1;}
+  input[type=file]{display:none;}
+  ::-webkit-scrollbar{width:0;height:0;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">AGE·12<small>SAMPLE AGER — VINTAGE 12-BIT RINGING</small></div>
+  </header>
+
+  <div class="fixed-top">
+    <div class="waveform-wrap">
+      <canvas id="wave" style="display:none;"></canvas>
+      <div class="wave-empty" id="waveEmpty">KEIN SAMPLE — IMPORTIEREN, UM ZU STARTEN</div>
+      <div class="wave-label" id="waveLabel" style="display:none;">Original (oben) · Aged (unten)</div>
+    </div>
+    <div class="btnrow">
+      <button class="play-btn" id="btnPlayOrig" disabled>▶ ORIGINAL</button>
+      <button class="play-btn" id="btnPlayAged" disabled>▶ AGED</button>
+      <button class="danger" id="btnStop" disabled>■ STOP</button>
+    </div>
+    <div class="btnrow">
+      <button id="btnLoop">LOOP: AUS</button>
+    </div>
+  </div>
+
+  <main>
+    <div class="btnrow">
+      <button class="primary" id="btnImport">SAMPLE IMPORTIEREN</button>
+      <input type="file" id="fileInput" accept="audio/*">
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">Der Trick</div>
+      <div class="hint">Pitch hoch → historische Sampling-Engine (Sample&amp;Hold, Quantisierung, Rekonstruktionsfilter, Analog-Stufe) → Pitch wieder runter. Die beim Crushen entstehenden Alias-Frequenzen wandern beim Runterpitchen mit nach unten — das erzeugt das charakteristische Ringing statt nur digital hart zu klingen.</div>
+
+      <div class="rowline">
+        <label>PITCH HOCH<br><span style="opacity:.6">(vor dem Crush)</span></label>
+        <input type="range" id="rPitch" min="0" max="24" step="1" value="12">
+        <span class="val" id="vPitch">+12 st</span>
+      </div>
+
+      <div class="sec-title" style="margin-top:6px;">Modell</div>
+      <div class="presets" id="modelPresets">
+        <button data-m="sp1200" class="active">SP-1200<br><span style="opacity:.6">26.04kHz/12b</span></button>
+        <button data-m="mpc60">MPC60<br><span style="opacity:.6">40kHz/12b</span></button>
+        <button data-m="mpc3000">MPC3000<br><span style="opacity:.6">44.1kHz/16b</span></button>
+      </div>
+      <div class="hint" style="padding-top:0;">Presets setzen alle Regler unten auf einmal — danach frei weiter einstellbar.</div>
+
+      <div class="sec-title">1 · Sampling</div>
+      <div class="rowline">
+        <label>SAMPLE-RATE</label>
+        <input type="range" id="rRate" min="4000" max="44100" step="100" value="26040">
+        <span class="val" id="vRate">26040Hz</span>
+      </div>
+      <div class="rowline">
+        <label>BIT-TIEFE</label>
+        <input type="range" id="rBits" min="4" max="16" step="1" value="12">
+        <span class="val" id="vBits">12 bit</span>
+      </div>
+      <div class="presets" id="quantMode">
+        <button data-m="linear" class="active">LINEAR<br><span style="opacity:.6">SP-Style</span></button>
+        <button data-m="companded">MPC-STYLE<br><span style="opacity:.6">non-linear</span></button>
+      </div>
+      <div class="rowline">
+        <label>ANTI-ALIAS<br><span style="opacity:.6">vor dem S&amp;H</span></label>
+        <input type="range" id="rPre" min="0" max="100" step="1" value="0">
+        <span class="val" id="vPre">0%</span>
+      </div>
+
+      <div class="sec-title">2 · Rekonstruktion</div>
+      <div class="rowline">
+        <label>FILTER CUTOFF</label>
+        <input type="range" id="rFiltCut" min="2000" max="20000" step="100" value="11000">
+        <span class="val" id="vFiltCut">11000Hz</span>
+      </div>
+      <div class="rowline">
+        <label>FILTER RESO</label>
+        <input type="range" id="rFiltRes" min="0" max="100" step="1" value="30">
+        <span class="val" id="vFiltRes">30%</span>
+      </div>
+
+      <div class="sec-title">3 · Analog-Ausgang</div>
+      <div class="rowline">
+        <label>SÄTTIGUNG</label>
+        <input type="range" id="rSat" min="0" max="100" step="1" value="30">
+        <span class="val" id="vSat">30%</span>
+      </div>
+      <div class="rowline">
+        <label>RAUSCHEN</label>
+        <input type="range" id="rNoise" min="0" max="100" step="1" value="12">
+        <span class="val" id="vNoise">12%</span>
+      </div>
+      <div class="rowline">
+        <label>ASYMMETRIE<br><span style="opacity:.6">+/− Gain</span></label>
+        <input type="range" id="rAsym" min="0" max="100" step="1" value="25">
+        <span class="val" id="vAsym">25%</span>
+      </div>
+
+      <div class="sec-title">Mix</div>
+      <div class="rowline">
+        <label>DRY/WET</label>
+        <input type="range" id="rMix" min="0" max="100" step="1" value="100">
+        <span class="val" id="vMix">100%</span>
+      </div>
+    </div>
+
+    <div class="btnrow">
+      <button class="primary" id="btnExport" disabled>WAV EXPORTIEREN</button>
+    </div>
+
+    <div class="statrow" id="statRow" style="display:none;">
+      <span>Original: <b id="statOrig">—</b></span>
+      <span>Nach Pitch-Up: <b id="statUp">—</b></span>
+      <span>Crushed: <b id="statCrush">—</b></span>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* ---------------------------------------------------------------
+   DSP CORE
+   One resample primitive drives everything: pitching up/down is
+   just resampling by a ratio (the classic "vari-speed" method —
+   changes duration, which is exactly what makes the trick work),
+   and the crush stage uses the same primitive to actually drop
+   the sample rate. Quantization is a separate, simple linear step.
+--------------------------------------------------------------- */
+function resample(buf, ratio){
+  // ratio > 1 shortens (pitch/rate up), ratio < 1 lengthens (pitch/rate down)
+  const outLen = Math.max(1, Math.round(buf.length / ratio));
+  const out = new Float32Array(outLen);
+  for(let i=0;i<outLen;i++){
+    const srcPos = i*ratio;
+    const i0 = Math.floor(srcPos);
+    const i1 = Math.min(i0+1, buf.length-1);
+    const frac = srcPos-i0;
+    const a = buf[Math.min(i0,buf.length-1)]||0, b = buf[i1]||0;
+    out[i] = a+(b-a)*frac;
+  }
+  return out;
+}
+function onePoleLP(buf, cutoff, rate){
+  if(cutoff<=0) return buf;
+  const out = new Float32Array(buf.length);
+  const x = Math.exp(-2*Math.PI*cutoff/rate);
+  const a0 = 1-x; let z=0;
+  for(let i=0;i<buf.length;i++){ z = a0*buf[i]+x*z; out[i]=z; }
+  return out;
+}
+function quantizeLinear(buf, bits){
+  const levels = Math.pow(2, bits-1)-1;
+  const out = new Float32Array(buf.length);
+  for(let i=0;i<buf.length;i++){
+    let v = buf[i]; if(v>1)v=1; if(v<-1)v=-1;
+    out[i] = Math.round(v*levels)/levels;
+  }
+  return out;
+}
+// MPC-style non-linear (companded) quantization — same idea as V·12's MPC60
+// model: a log curve gives more resolution to quiet signal and less to loud,
+// so the crush character sits differently than straight linear (SP-style).
+function quantizeCompanded(buf, bits, K){
+  K = K||55;
+  const levels = Math.pow(2, bits-1)-1;
+  const out = new Float32Array(buf.length);
+  const lnK1 = Math.log1p(K);
+  for(let i=0;i<buf.length;i++){
+    let v = buf[i]; if(v>1)v=1; if(v<-1)v=-1;
+    const sign = v<0?-1:1, a = Math.abs(v);
+    const c = Math.log1p(K*a)/lnK1;
+    const q = Math.round(sign*c*levels);
+    const c2 = Math.abs(q)/levels;
+    out[i] = (q<0?-1:1) * (Math.expm1(c2*lnK1)/K);
+  }
+  return out;
+}
+
+// Sample & hold — a REAL zero-order hold at a lower effective rate, done
+// directly at the buffer's own sample rate (no separate down/up resample
+// round-trip through linear interpolation, which would smooth away exactly
+// the stair-step character this is supposed to produce). Each output sample
+// takes the value the ADC would have captured at the start of its hold
+// window and repeats it until the next window — this is the actual
+// mechanism, not an approximation of it.
+function sampleAndHold(buf, nativeRate, targetRate){
+  const step = nativeRate/targetRate;
+  if(step<=1) return buf.slice();
+  const out = new Float32Array(buf.length);
+  for(let i=0;i<buf.length;i++){
+    const holdStart = Math.floor(i/step)*step;
+    const srcIdx = Math.min(buf.length-1, Math.round(holdStart));
+    out[i] = buf[srcIdx];
+  }
+  return out;
+}
+
+// Reconstruction filter — the DAC output filter, not a clinical brickwall.
+// A 4-pole ladder-style lowpass with resonance and soft (tanh) saturation in
+// its own feedback path, same shape used for V·12's SP1200 output stage.
+function reconstructionFilter(buf, cutoff, resonance, rate){
+  const out = new Float32Array(buf.length);
+  let s1=0,s2=0,s3=0,s4=0;
+  let fc = cutoff/(rate*0.5); if(fc>0.99)fc=0.99; if(fc<0.001)fc=0.001;
+  const f = fc*1.16;
+  const fb = resonance*4.0*(1.0-0.15*f*f);
+  for(let i=0;i<buf.length;i++){
+    let input = buf[i]-fb*s4;
+    input = Math.tanh(input);
+    s1 += f*(input-s1); s2 += f*(s1-s2); s3 += f*(s2-s3); s4 += f*(s3-s4);
+    out[i] = s4;
+  }
+  return out;
+}
+
+// Analog output stage — soft saturation, a touch of noise, and a small
+// positive/negative gain asymmetry (real analog stages are never perfectly
+// symmetric). This is where a good chunk of the "old" character actually
+// lives, separate from anything digital.
+function analogOutputStage(buf, saturation, noiseAmount, asymmetry){
+  const out = new Float32Array(buf.length);
+  let seed = 0x9e3779b1;
+  const drive = 1 + saturation*3;
+  const driveNorm = Math.tanh(drive) || 1;
+  for(let i=0;i<buf.length;i++){
+    let v = buf[i];
+    if(asymmetry>0) v = v>=0 ? v : v*(1+asymmetry*0.35);
+    if(saturation>0) v = Math.tanh(v*drive)/driveNorm;
+    if(noiseAmount>0){
+      seed = (seed*1103515245+12345)&0x7fffffff;
+      v += (seed/0x7fffffff-0.5)*noiseAmount*0.02;
+    }
+    out[i] = v;
+  }
+  return out;
+}
+
+// Named hardware presets — bundles every stage's parameters at once.
+const MODELS = {
+  sp1200:  { rate:26040, bits:12, quant:'linear',    filtCut:11000, filtRes:0.30, sat:0.30, noise:0.12, asym:0.25 },
+  mpc60:   { rate:40000, bits:12, quant:'companded', filtCut:16000, filtRes:0.12, sat:0.18, noise:0.06, asym:0.10 },
+  mpc3000: { rate:44100, bits:16, quant:'linear',    filtCut:19000, filtRes:0.00, sat:0.08, noise:0.02, asym:0.00 }
+};
+
+// The full chain. Returns { buffer, stats } — stats are for the readout row.
+function ageSample(original, nativeRate, semitonesUp, targetRate, bits, preFilterAmount, quantMode, filtCut, filtRes, sat, noise, asym){
+  const upRatio = Math.pow(2, semitonesUp/12);
+  const stats = { origLen: original.length, targetRate, bits };
+
+  // 1. pitch up (vari-speed): shortens the buffer, same nominal rate
+  let buf = upRatio>1 ? resample(original, upRatio) : original.slice();
+  stats.upLen = buf.length;
+
+  // optional anti-alias filter before the S&H stage, tastefully subtle by default
+  if(preFilterAmount>0){
+    const cutoff = nativeRate*0.45 * (1-preFilterAmount) + targetRate*0.45*preFilterAmount;
+    buf = onePoleLP(buf, cutoff, nativeRate);
+  }
+
+  // 2. sample & hold at the target rate — a real zero-order hold, not a
+  // resample-with-interpolation shortcut. This is the stage that actually
+  // produces the raw "stepped" digital character.
+  buf = sampleAndHold(buf, nativeRate, targetRate);
+
+  // 3. quantize to the target bit depth — linear (SP-style) or companded (MPC-style)
+  buf = quantMode==='companded' ? quantizeCompanded(buf, bits, 55) : quantizeLinear(buf, bits);
+
+  // 4. pitch back down — the stepped/quantized artifacts get stretched down
+  // in frequency along with the fundamental, landing at the lower "ringing"
+  // territory that's the whole point of the technique
+  if(upRatio>1) buf = resample(buf, 1/upRatio);
+
+  // 5. reconstruction filter (DAC output filter) — applied at the FINAL,
+  // correctly-pitched signal, since the real hardware's output filter is
+  // fixed regardless of playback pitch
+  buf = reconstructionFilter(buf, filtCut, filtRes, nativeRate);
+
+  // 6. analog output stage — saturation, noise, asymmetry
+  buf = analogOutputStage(buf, sat, noise, asym);
+
+  return { buffer:buf, stats };
+}
+
+function mixDryWet(dry, wet, wetAmount){
+  const len = Math.min(dry.length, wet.length);
+  const out = new Float32Array(len);
+  for(let i=0;i<len;i++) out[i] = dry[i]*(1-wetAmount) + wet[i]*wetAmount;
+  return out;
+}
+
+/* ---------------------------------------------------------------
+   WAV ENCODER
+--------------------------------------------------------------- */
+function encodeWAV(float32, sampleRate, bitDepth){
+  bitDepth = bitDepth||24;
+  const bytesPerSample = bitDepth/8;
+  const buffer = new ArrayBuffer(44 + float32.length*bytesPerSample);
+  const view = new DataView(buffer);
+  function writeStr(off,str){ for(let i=0;i<str.length;i++) view.setUint8(off+i, str.charCodeAt(i)); }
+  writeStr(0,'RIFF'); view.setUint32(4, 36+float32.length*bytesPerSample, true);
+  writeStr(8,'WAVE'); writeStr(12,'fmt ');
+  view.setUint32(16,16,true); view.setUint16(20,1,true);
+  view.setUint16(22,1,true); view.setUint32(24,sampleRate,true);
+  view.setUint32(28,sampleRate*bytesPerSample,true);
+  view.setUint16(32,bytesPerSample,true); view.setUint16(34,bitDepth,true);
+  writeStr(36,'data'); view.setUint32(40, float32.length*bytesPerSample, true);
+  let off=44;
+  for(let i=0;i<float32.length;i++){
+    let s=Math.max(-1,Math.min(1,float32[i]));
+    let v = Math.round(s<0?s*8388608:s*8388607);
+    view.setUint8(off, v & 0xff); view.setUint8(off+1, (v>>8)&0xff); view.setUint8(off+2, (v>>16)&0xff);
+    off+=3;
+  }
+  return new Blob([buffer], {type:'audio/wav'});
+}
+function downloadBlob(blob, filename){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+/* ---------------------------------------------------------------
+   APP
+--------------------------------------------------------------- */
+const State = {
+  ctx:null,
+  original:null, nativeRate:44100,
+  aged:null, // post-mix (dry/wet applied), what plays/exports
+  agedRaw:null, // pre-mix, cached so mix slider doesn't re-run the whole DSP chain
+  playingSource:null,
+  playingWhich:null, // 'original' | 'aged' | null — which buffer is currently playing
+  lastStats:null,
+  quantMode:'linear',
+  loop:false
+};
+
+/* ---------------------------------------------------------------
+   PERSISTENCE — silent auto-restore, same idea as the other tools on
+   this hub (rb.88, V·12): whatever was loaded/dialed in last time is
+   just there again next time, no explicit save/load step. IndexedDB
+   because the imported sample audio itself can be a few MB — stored
+   as a native Float32Array (structured clone), never converted to a
+   plain Array first (that conversion is what made V·12's autosave
+   briefly freeze the page — same mistake, not repeating it here).
+--------------------------------------------------------------- */
+const DB = {
+  db:null,
+  open(){
+    return new Promise((resolve,reject)=>{
+      const req = indexedDB.open('Age12DB', 1);
+      req.onupgradeneeded = (e)=>{
+        const db = e.target.result;
+        if(!db.objectStoreNames.contains('session')) db.createObjectStore('session',{keyPath:'id'});
+      };
+      req.onsuccess = (e)=>{ this.db=e.target.result; resolve(this.db); };
+      req.onerror = (e)=>reject(e);
+    });
+  },
+  put(store, obj){
+    return new Promise((resolve,reject)=>{
+      const tx = this.db.transaction(store,'readwrite');
+      tx.objectStore(store).put(obj);
+      tx.oncomplete=()=>resolve(); tx.onerror=(e)=>reject(e);
+    });
+  },
+  get(store, id){
+    return new Promise((resolve,reject)=>{
+      const tx = this.db.transaction(store,'readonly');
+      const req = tx.objectStore(store).get(id);
+      req.onsuccess=()=>resolve(req.result); req.onerror=(e)=>reject(e);
+    });
+  }
+};
+
+function saveSession(){
+  if(!State.original) return;
+  if(!DB.db){ DB.open().then(saveSession).catch(()=>{}); return; }
+  DB.put('session', {
+    id:'current',
+    original: State.original, // native Float32Array — no Array.from()
+    nativeRate: State.nativeRate,
+    pitch: document.getElementById('rPitch').value,
+    rate: document.getElementById('rRate').value,
+    bits: document.getElementById('rBits').value,
+    pre: document.getElementById('rPre').value,
+    filtCut: document.getElementById('rFiltCut').value,
+    filtRes: document.getElementById('rFiltRes').value,
+    sat: document.getElementById('rSat').value,
+    noise: document.getElementById('rNoise').value,
+    asym: document.getElementById('rAsym').value,
+    mix: document.getElementById('rMix').value,
+    quantMode: State.quantMode,
+    loop: State.loop
+  }).catch(()=>{});
+}
+
+async function restoreSession(){
+  try{
+    await DB.open();
+    const sess = await DB.get('session','current');
+    if(!sess) return;
+    State.original = new Float32Array(sess.original);
+    State.nativeRate = sess.nativeRate;
+    const setSlider = (id, valId, v, fmt)=>{ document.getElementById(id).value=v; document.getElementById(valId).textContent=fmt(v); };
+    setSlider('rPitch','vPitch', sess.pitch, v=>'+'+v+' st');
+    setSlider('rRate','vRate', sess.rate, v=>Math.round(v)+'Hz');
+    setSlider('rBits','vBits', sess.bits, v=>Math.round(v)+' bit');
+    setSlider('rPre','vPre', sess.pre, v=>Math.round(v)+'%');
+    setSlider('rFiltCut','vFiltCut', sess.filtCut, v=>Math.round(v)+'Hz');
+    setSlider('rFiltRes','vFiltRes', sess.filtRes, v=>Math.round(v)+'%');
+    setSlider('rSat','vSat', sess.sat, v=>Math.round(v)+'%');
+    setSlider('rNoise','vNoise', sess.noise, v=>Math.round(v)+'%');
+    setSlider('rAsym','vAsym', sess.asym, v=>Math.round(v)+'%');
+    setSlider('rMix','vMix', sess.mix, v=>Math.round(v)+'%');
+    State.quantMode = sess.quantMode||'linear';
+    document.querySelectorAll('#quantMode button').forEach(x=>x.classList.toggle('active', x.dataset.m===State.quantMode));
+    State.loop = !!sess.loop;
+    document.getElementById('btnLoop').textContent = 'LOOP: '+(State.loop?'AN':'AUS');
+    document.getElementById('btnLoop').classList.toggle('on', State.loop);
+    // highlight a model preset button only if the restored values exactly match one
+    document.querySelectorAll('#modelPresets button').forEach(b=>{
+      const p = MODELS[b.dataset.m];
+      const match = p && +sess.rate===p.rate && +sess.bits===p.bits && sess.quantMode===p.quant
+        && +sess.filtCut===p.filtCut && Math.round(+sess.filtRes)===Math.round(p.filtRes*100)
+        && Math.round(+sess.sat)===Math.round(p.sat*100) && Math.round(+sess.noise)===Math.round(p.noise*100)
+        && Math.round(+sess.asym)===Math.round(p.asym*100);
+      b.classList.toggle('active', !!match);
+    });
+
+    document.getElementById('waveEmpty').style.display = 'none';
+    document.getElementById('wave').style.display = 'block';
+    document.getElementById('waveLabel').style.display = 'block';
+    document.getElementById('btnPlayOrig').disabled = false;
+    document.getElementById('btnExport').disabled = false;
+    document.getElementById('statRow').style.display = 'flex';
+    reprocess();
+  }catch(e){ console.warn('IndexedDB unavailable — session will not persist', e); }
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+function ensureCtx(){
+  if(!State.ctx) State.ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  if(State.ctx.state==='suspended') State.ctx.resume();
+  return State.ctx;
+}
+function mixToMono(audioBuf){
+  const n = audioBuf.length;
+  const out = new Float32Array(n);
+  for(let c=0;c<audioBuf.numberOfChannels;c++){
+    const ch = audioBuf.getChannelData(c);
+    for(let i=0;i<n;i++) out[i]+=ch[i]/audioBuf.numberOfChannels;
+  }
+  return out;
+}
+
+document.getElementById('btnImport').addEventListener('click', ()=>{
+  ensureCtx();
+  document.getElementById('fileInput').click();
+});
+document.getElementById('fileInput').addEventListener('change', async (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const ctx = ensureCtx();
+    const arrBuf = await f.arrayBuffer();
+    const audioBuf = await ctx.decodeAudioData(arrBuf);
+    State.original = audioBuf.numberOfChannels>1 ? mixToMono(audioBuf) : audioBuf.getChannelData(0).slice();
+    State.nativeRate = audioBuf.sampleRate;
+    document.getElementById('waveEmpty').style.display = 'none';
+    document.getElementById('wave').style.display = 'block';
+    document.getElementById('waveLabel').style.display = 'block';
+    document.getElementById('btnPlayOrig').disabled = false;
+    document.getElementById('btnExport').disabled = false;
+    document.getElementById('statRow').style.display = 'flex';
+    reprocess();
+    toast('Importiert: '+f.name);
+  }catch(err){
+    toast('Import fehlgeschlagen: '+err.message);
+  }
+  e.target.value = '';
+});
+
+let reprocessTimer = null;
+function reprocess(){
+  if(!State.original) return;
+  clearTimeout(reprocessTimer);
+  reprocessTimer = setTimeout(()=>{
+    const semis = parseInt(document.getElementById('rPitch').value);
+    const targetRate = parseInt(document.getElementById('rRate').value);
+    const bits = parseInt(document.getElementById('rBits').value);
+    const pre = parseInt(document.getElementById('rPre').value)/100;
+    const quantMode = State.quantMode || 'linear';
+    const filtCut = parseInt(document.getElementById('rFiltCut').value);
+    const filtRes = parseInt(document.getElementById('rFiltRes').value)/100;
+    const sat = parseInt(document.getElementById('rSat').value)/100;
+    const noise = parseInt(document.getElementById('rNoise').value)/100;
+    const asym = parseInt(document.getElementById('rAsym').value)/100;
+    const mix = parseInt(document.getElementById('rMix').value)/100;
+
+    const result = ageSample(State.original, State.nativeRate, semis, targetRate, bits, pre, quantMode, filtCut, filtRes, sat, noise, asym);
+    State.agedRaw = result.buffer;
+    State.lastStats = result.stats;
+    State.aged = mixDryWet(State.original, State.agedRaw, mix);
+
+    document.getElementById('btnPlayAged').disabled = false;
+    document.getElementById('statOrig').textContent = State.nativeRate+'Hz';
+    document.getElementById('statUp').textContent = '+'+semis+'st → '+Math.round(State.nativeRate*Math.pow(2,semis/12))+'Hz eff.';
+    document.getElementById('statCrush').textContent = targetRate+'Hz / '+bits+'bit';
+    drawWaveforms();
+
+    // Real-time feel: if "Aged" is what's currently sounding (esp. looping),
+    // restart it right away with the freshly processed buffer instead of
+    // making the user stop and press play again to hear a change.
+    if(State.playingWhich==='aged') playBuffer(State.aged, State.nativeRate, 'aged');
+    saveSession();
+  }, 120);
+}
+document.querySelectorAll('#quantMode button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('#quantMode button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    State.quantMode = b.dataset.m;
+    reprocess();
+  });
+});
+
+function bindRange(id, valId, fmt){
+  const el = document.getElementById(id);
+  el.addEventListener('input', ()=>{
+    document.getElementById(valId).textContent = fmt(parseFloat(el.value));
+    reprocess();
+  });
+}
+bindRange('rPitch','vPitch', v=>'+'+v+' st');
+bindRange('rRate','vRate', v=>Math.round(v)+'Hz');
+bindRange('rBits','vBits', v=>Math.round(v)+' bit');
+bindRange('rPre','vPre', v=>Math.round(v)+'%');
+bindRange('rFiltCut','vFiltCut', v=>Math.round(v)+'Hz');
+bindRange('rFiltRes','vFiltRes', v=>Math.round(v)+'%');
+bindRange('rSat','vSat', v=>Math.round(v)+'%');
+bindRange('rNoise','vNoise', v=>Math.round(v)+'%');
+bindRange('rAsym','vAsym', v=>Math.round(v)+'%');
+bindRange('rMix','vMix', v=>Math.round(v)+'%');
+
+function applyModelPreset(m){
+  const p = MODELS[m]; if(!p) return;
+  const setSlider = (id, valId, v, fmt)=>{ document.getElementById(id).value=v; document.getElementById(valId).textContent=fmt(v); };
+  setSlider('rRate','vRate', p.rate, v=>Math.round(v)+'Hz');
+  setSlider('rBits','vBits', p.bits, v=>Math.round(v)+' bit');
+  setSlider('rFiltCut','vFiltCut', p.filtCut, v=>Math.round(v)+'Hz');
+  setSlider('rFiltRes','vFiltRes', Math.round(p.filtRes*100), v=>Math.round(v)+'%');
+  setSlider('rSat','vSat', Math.round(p.sat*100), v=>Math.round(v)+'%');
+  setSlider('rNoise','vNoise', Math.round(p.noise*100), v=>Math.round(v)+'%');
+  setSlider('rAsym','vAsym', Math.round(p.asym*100), v=>Math.round(v)+'%');
+  State.quantMode = p.quant;
+  document.querySelectorAll('#quantMode button').forEach(x=>x.classList.toggle('active', x.dataset.m===p.quant));
+  reprocess();
+}
+document.querySelectorAll('#modelPresets button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('#modelPresets button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    applyModelPreset(b.dataset.m);
+  });
+});
+
+function stopPlayback(){
+  if(State.playingSource){
+    try{ State.playingSource.stop(); }catch(e){}
+    State.playingSource = null;
+  }
+  State.playingWhich = null;
+  document.getElementById('btnStop').disabled = true;
+}
+function playBuffer(float32, rate, which){
+  const ctx = ensureCtx();
+  stopPlayback();
+  const buf = ctx.createBuffer(1, float32.length, rate);
+  buf.copyToChannel(float32, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
+  src.loop = State.loop;
+  src.onended = ()=>{ if(State.playingSource===src){ State.playingSource=null; State.playingWhich=null; document.getElementById('btnStop').disabled = true; } };
+  src.start();
+  State.playingSource = src;
+  State.playingWhich = which || null;
+  document.getElementById('btnStop').disabled = false;
+}
+document.getElementById('btnLoop').addEventListener('click', (e)=>{
+  State.loop = !State.loop;
+  e.target.textContent = 'LOOP: '+(State.loop?'AN':'AUS');
+  e.target.classList.toggle('on', State.loop);
+  // if something's already playing, apply the new loop state to it live
+  if(State.playingSource) State.playingSource.loop = State.loop;
+});
+document.getElementById('btnPlayOrig').addEventListener('click', ()=>{
+  if(State.original) playBuffer(State.original, State.nativeRate, 'original');
+});
+document.getElementById('btnPlayAged').addEventListener('click', ()=>{
+  if(State.aged) playBuffer(State.aged, State.nativeRate, 'aged');
+});
+document.getElementById('btnStop').addEventListener('click', stopPlayback);
+
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  if(!State.aged){ toast('Kein verarbeitetes Sample'); return; }
+  const blob = encodeWAV(State.aged, State.nativeRate, 24);
+  downloadBlob(blob, 'age12_'+Date.now()+'.wav');
+});
+
+function drawWaveforms(){
+  const canvas = document.getElementById('wave');
+  const dpr = window.devicePixelRatio||1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width*dpr; canvas.height = rect.height*dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,rect.width,rect.height);
+  const W = rect.width, H = rect.height, halfH = H/2;
+
+  function drawLane(data, yMid, laneH, color){
+    if(!data || !data.length) return;
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath();
+    const step = Math.max(1, Math.floor(data.length/W));
+    for(let x=0;x<W;x++){
+      let min=1,max=-1;
+      const s = x*step;
+      for(let i=s;i<s+step && i<data.length;i++){ const v=data[i]; if(v<min)min=v; if(v>max)max=v; }
+      ctx.moveTo(x, yMid+min*laneH*0.9); ctx.lineTo(x, yMid+max*laneH*0.9);
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(140,200,150,.12)'; ctx.beginPath();
+  ctx.moveTo(0,halfH); ctx.lineTo(W,halfH); ctx.stroke();
+  drawLane(State.original, halfH/2, halfH/2, '#5a8a5f');
+  drawLane(State.aged, halfH + halfH/2, halfH/2, '#e0a03f');
+}
+window.addEventListener('resize', ()=>{ if(State.original) drawWaveforms(); });
+
+restoreSession();
+</script>
+</body>
+</html>
