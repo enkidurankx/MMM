@@ -3,6 +3,22 @@
 Web apps: the `.html` files in this folder (hub: `index.html`).  
 Non-web projects (macOS app, Max for Live devices): [`native/`](native).
 
+## Downloads
+
+- **MMM Clock 0.2** (macOS 13 or later, Apple silicon): [MMMClock.zip](https://github.com/enkidurankx/MMM/releases/download/mmm-clock-v0.2/MMMClock.zip) · [release notes](https://github.com/enkidurankx/MMM/releases/tag/mmm-clock-v0.2)
+- **Max for Live devices** ([release notes](https://github.com/enkidurankx/MMM/releases/tag/mmm-m4l-2026-12-27)):
+  [AGE12](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/AGE12.amxd) ·
+  [gran2](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/gran2_m4l_v0.5.5.zip) ·
+  [micro.step](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/micro.step_v3.1.amxd) ·
+  [MIDI Drifter](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/midi-drifter.amxd) ·
+  [PC Control](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/PCCONTROL.amxd) ·
+  [Ring Mod](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/MMM_RingMod.amxd) ·
+  [VINK](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/VINK.amxd) ·
+  [Vocal Chopper](https://github.com/enkidurankx/MMM/releases/download/mmm-m4l-2026-12-27/MMM_VocalChopper_all.zip)
+- **All web apps** as one zip: [MMM-web-apps-2026-12-27.zip](https://github.com/enkidurankx/MMM/releases/download/mmm-web-apps-2026-12-27/MMM-web-apps-2026-12-27.zip) · [release notes](https://github.com/enkidurankx/MMM/releases/tag/mmm-web-apps-2026-12-27)
+
+All versions / Alle Versionen: [Releases](https://github.com/enkidurankx/MMM/releases)
+
 ## License / Lizenz
 
 Copyright (C) 2026 enkidu rankX
