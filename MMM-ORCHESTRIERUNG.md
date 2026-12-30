@@ -1,6 +1,6 @@
 # 🧭 Orchestrierung MMM (Übergabe an die lokale Session)
 
-Stand: 28.12.2026, `main` = `1ea73f4` (Historie am 25.12.2026 neu gestartet). Für eine Session auf übergeordneter Ebene: Überblick, Regeln, Dateien, offene Punkte.
+Stand: 30.12.2026, `main` = `13c0040` (Historie am 25.12.2026 neu gestartet). Für eine Session auf übergeordneter Ebene: Überblick, Regeln, Dateien, offene Punkte.
 
 ## 🛑 Zuerst lesen (in dieser Reihenfolge)
 1. `CLAUDE.md` (Antwortstil und feste Regeln, gilt für jede Session)
@@ -44,8 +44,9 @@ Stand: 28.12.2026, `main` = `1ea73f4` (Historie am 25.12.2026 neu gestartet). F�
 - `main`: Wahrheit. Zuletzt cybersynth v0.82, FOCUS v5.34, rb.88 v4.30, Chords v19, chop.4 v0.6, Foundry v1.1, Volca Drum v0.2, Sp&Sp (Sprecher-Liste für Android), DENKI v2.0 (neu, 27.10.), rm.chain v0.6 (neu, 28.10., Experimental), StageSync v4.61 (Beta, 13.11., Studio SHIRO und Junge Lichtburg durch Enkidu rankX ersetzt; davor „roter baum“ entfernt; Tab `visual`, gebaut von der Audio-Session im Auftrag des Owners). Seit 27.10.: Lizenz GPL-3.0-or-later (`LICENSE`, `README.md`, Link in der Hub-Fußzeile).
 - Sicherheitsprüfung aller Apps (Master-Session, Auftrag des Owners vom 29.11.2026, Korrekturen inklusive): abgeschlossen am 30.11.2026, alle 60 Kacheln des Hubs geprüft (Chromium, nicht am Gerät, nicht gehört). Alle Korrekturen sind auf `main`, zuletzt: vink.loop v1.6, homoeo v1.5, serge v0.6, lattice v0.8, knot v0.8, lichen v0.8, creak v0.11, entropy v0.8, PinHole v2.1, Foundry v1.2, FX·Cam v1.9, trk.4 v1.27, trk.4V v0.2, therm.3 v1.9, therm.3V v0.2, VizSynth v1.10, V·12 v3.3, Volca Drum editor v0.4, μFREAK editor v4.5, FM-1 editor v1.20, Chords v19.2, desk.8 v0.4, FOCUS v5.35. Geschlossene Lücken: Code aus MIDI-Gerätenamen (rb.88, Volca Drum, μFREAK, FM-1), aus Stimmennamen (Sp&Sp), aus importierten Dateien (RS-505, Volca Drum); Programmcode von fremden Servern ohne Prüfung (VizSynth: jetzt eingebettet; trk.4, therm.3 und ihre V-Varianten: jetzt mit Prüfsumme); Google Fonts in PinHole und VizSynth entfernt. Stand der Fremdadressen: nur noch trk.4, trk.4V, therm.3, therm.3V laden etwas von außen (Bibliotheken von jsDelivr mit Prüfsumme, Modelldaten von storage.googleapis.com ohne Prüfsumme); PinHole schickt auf Knopfdruck ein Foto mit dem selbst eingegebenen Schlüssel an Google (so gewollt). Offen: DENKI-wasm nicht gegen den Quelltext geprüft; Modelldaten könnten ins Repo geholt werden (etwa 10 bis 20 MB), Entscheidung des Owners. Berichte liegen bewusst nicht im öffentlichen Repo.
 - Master-Session (Orchestrierung): `claude/upbeat-ptolemy-mrefn1`, aktiv, auf Stand `main`.
+- Seit 29.12.2026: mind[S|H]cape v1.8 auf `main` (Tools-Branch `ccr-563cc016-9zeia6`, neu auf der sauberen Historie, ganz in `main`). Offen: `mindscape-v1_7.html` liegt noch daneben, Kachel-Datum steht auf 01.09.2026.
 - Seit 27.12.2026: drei GitHub-Releases mit Tags auf `3de5381` (`mmm-clock-v0.2`, `mmm-m4l-2026-12-27`, `mmm-web-apps-2026-12-27`), Download-Links im `README.md`. Bei neuen Versionen Releases und Links nachziehen.
-- Seit 25.12.2026: Historie neu gestartet (ein Commit). Es gibt nur `main`, `claude/affectionate-davinci-1febxv` (Audio) und `claude/upbeat-ptolemy-mrefn1` (Master). Tools- und Native-Session starten mit einem neuen Branch von `main` und pushen keine alten Klone.
+- Seit 25.12.2026: Historie neu gestartet (ein Commit). Es gibt nur `main`, `claude/affectionate-davinci-1febxv` (Audio), `claude/upbeat-ptolemy-mrefn1` (Master) und den Tools-Branch. Die Native-Session startet mit einem neuen Branch von `main` und pusht keine alten Klone.
 - Prüfen vor dem Löschen: `git log origin/main..origin/<branch>` (leer = alles schon in `main`).
 
 ## 📂 Dateien (Überblick)
